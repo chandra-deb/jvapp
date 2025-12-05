@@ -27,40 +27,40 @@
 ## Phase 1: Foundation Setup
 
 ### 1.1 Project Structure
-- ⬜ Create folder structure (app/core, data, modules, routes, widgets)
-- ⬜ Setup GetX routing (app_routes.dart, app_pages.dart)
-- ⬜ Create initial binding
+- ✅ Create folder structure (app/core, data, modules, routes, widgets)
+- ✅ Setup GetX routing (app_routes.dart, app_pages.dart)
+- ✅ Create initial binding
 
 ### 1.2 Supabase Setup
-- ⬜ Create Supabase project
-- ⬜ Create `categories` table
-- ⬜ Create `entities` table
-- ⬜ Create `entity_media` table
-- ⬜ Create `profiles` table
-- ⬜ Create `reviews` table
-- ⬜ Setup storage buckets (entity-images, entity-videos, avatars)
+- ✅ Create Supabase project
+- ✅ Create `categories` table
+- ✅ Create `entities` table
+- ✅ Create `entity_media` table
+- ✅ Create `profiles` table
+- ✅ Create `reviews` table
+- ✅ Setup storage buckets (entity-images, entity-videos, avatars)
 - ⬜ Configure Row Level Security (RLS) policies
-- ⬜ Enable Google Auth provider
+- ✅ Enable Email & Anonymous Auth providers
 
 ### 1.3 Theme & Design System
-- ⬜ Create app_colors.dart (Chinese color palette)
-- ⬜ Create app_text_styles.dart
-- ⬜ Create app_theme.dart
+- ✅ Create app_colors.dart (Chinese color palette)
+- ✅ Create app_text_styles.dart
+- ✅ Create app_theme.dart
 - ⬜ Create decorative widgets (Chinese borders, gradients)
 
 ### 1.4 Models
-- ⬜ CategoryModel (with Hive adapter)
-- ⬜ EntityModel (with Hive adapter)
-- ⬜ MediaModel
-- ⬜ ProfileModel
-- ⬜ ReviewModel
-- ⬜ PhoneNumberModel
+- ✅ CategoryModel (with Hive adapter)
+- ✅ EntityModel (with Hive adapter)
+- ✅ MediaModel
+- ✅ ProfileModel
+- ✅ ReviewModel
+- ✅ PhoneNumberModel
 
 ### 1.5 Local Storage (Hive)
-- ⬜ Setup Hive initialization
-- ⬜ Create Hive boxes for categories
-- ⬜ Create Hive boxes for entities
-- ⬜ Create LocalStorageProvider
+- ✅ Setup Hive initialization
+- ✅ Create Hive boxes for categories
+- ✅ Create Hive boxes for entities
+- ✅ Create LocalStorageProvider
 
 ---
 
@@ -109,15 +109,17 @@
 ## Phase 3: Authentication & Profile
 
 ### 3.1 Auth Setup
-- ⬜ Configure Google Sign-In
+- ⬜ Configure Email/Password Auth
+- ⬜ Configure Anonymous Auth
 - ⬜ AuthController
 - ⬜ AuthRepository
 - ⬜ Handle auth state changes
 
 ### 3.2 Login Screen
 - ⬜ Chinese-style design
-- ⬜ Google Sign-In button
-- ⬜ Skip/Continue as guest option
+- ⬜ Email/Password form
+- ⬜ Sign Up option
+- ⬜ Continue as Guest (Anonymous) button
 
 ### 3.3 Profile Screen
 - ⬜ User avatar and name
@@ -310,11 +312,8 @@ dependencies:
   # State Management & Routing
   get: ^4.6.6
   
-  # Backend
+  # Backend (includes built-in auth)
   supabase_flutter: ^2.8.0
-  
-  # Authentication
-  google_sign_in: ^6.2.1
   
   # UI Components
   flutter_staggered_grid_view: ^0.7.0
