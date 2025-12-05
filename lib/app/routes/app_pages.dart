@@ -1,13 +1,31 @@
-import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'app_routes.dart';
 
-// Import page placeholders (will be created later)
-// import '../modules/splash/splash_page.dart';
-// import '../modules/splash/splash_binding.dart';
-// import '../modules/home/home_page.dart';
-// import '../modules/home/home_binding.dart';
-// ... etc
+// Phase 2 - Core Screens
+import '../modules/splash/splash_page.dart';
+import '../modules/splash/splash_binding.dart';
+import '../modules/home/home_page.dart';
+import '../modules/home/home_binding.dart';
+import '../modules/category/category_list_page.dart';
+import '../modules/category/category_list_binding.dart';
+import '../modules/entity_detail/entity_detail_page.dart';
+import '../modules/entity_detail/entity_detail_binding.dart';
+import '../modules/search/search_page.dart';
+import '../modules/search/search_binding.dart';
+
+// Phase 3 - Auth & Profile
+import '../modules/auth/login_page.dart';
+import '../modules/auth/login_binding.dart';
+import '../modules/profile/profile_page.dart';
+import '../modules/profile/profile_binding.dart';
+
+// Phase 5 - Admin Dashboard
+import '../modules/admin/dashboard/admin_dashboard_page.dart';
+import '../modules/admin/dashboard/admin_dashboard_binding.dart';
+import '../modules/admin/category_form/category_form_page.dart';
+import '../modules/admin/category_form/category_form_binding.dart';
+import '../modules/admin/entity_form/entity_form_page.dart';
+import '../modules/admin/entity_form/entity_form_binding.dart';
 
 /// Page configurations for GetX routing
 class AppPages {
@@ -19,102 +37,81 @@ class AppPages {
     // Splash Screen
     GetPage(
       name: AppRoutes.splash,
-      page: () => const _PlaceholderPage(title: 'Splash'),
-      // binding: SplashBinding(),
+      page: () => const SplashPage(),
+      binding: SplashBinding(),
       transition: Transition.fade,
     ),
 
     // Home Screen
     GetPage(
       name: AppRoutes.home,
-      page: () => const _PlaceholderPage(title: 'Home'),
-      // binding: HomeBinding(),
+      page: () => const HomePage(),
+      binding: HomeBinding(),
       transition: Transition.fadeIn,
     ),
 
     // Category List Screen
     GetPage(
       name: AppRoutes.categoryList,
-      page: () => const _PlaceholderPage(title: 'Category'),
-      // binding: CategoryListBinding(),
+      page: () => const CategoryListPage(),
+      binding: CategoryListBinding(),
       transition: Transition.rightToLeft,
     ),
 
     // Entity Detail Screen
     GetPage(
       name: AppRoutes.entityDetail,
-      page: () => const _PlaceholderPage(title: 'Entity Detail'),
-      // binding: EntityDetailBinding(),
+      page: () => const EntityDetailPage(),
+      binding: EntityDetailBinding(),
       transition: Transition.rightToLeft,
     ),
 
     // Search Screen
     GetPage(
       name: AppRoutes.search,
-      page: () => const _PlaceholderPage(title: 'Search'),
-      // binding: SearchBinding(),
+      page: () => const SearchPage(),
+      binding: SearchBinding(),
       transition: Transition.downToUp,
     ),
 
     // Login Screen
     GetPage(
       name: AppRoutes.login,
-      page: () => const _PlaceholderPage(title: 'Login'),
-      // binding: LoginBinding(),
+      page: () => const LoginPage(),
+      binding: LoginBinding(),
       transition: Transition.fadeIn,
     ),
 
     // Profile Screen
     GetPage(
       name: AppRoutes.profile,
-      page: () => const _PlaceholderPage(title: 'Profile'),
-      // binding: ProfileBinding(),
+      page: () => const ProfilePage(),
+      binding: ProfileBinding(),
       transition: Transition.rightToLeft,
     ),
 
     // Admin Dashboard
     GetPage(
       name: AppRoutes.adminDashboard,
-      page: () => const _PlaceholderPage(title: 'Admin Dashboard'),
-      // binding: AdminDashboardBinding(),
+      page: () => const AdminDashboardPage(),
+      binding: AdminDashboardBinding(),
       transition: Transition.rightToLeft,
     ),
 
     // Category Form (Add/Edit)
     GetPage(
       name: AppRoutes.categoryForm,
-      page: () => const _PlaceholderPage(title: 'Category Form'),
-      // binding: CategoryFormBinding(),
+      page: () => const CategoryFormPage(),
+      binding: CategoryFormBinding(),
       transition: Transition.rightToLeft,
     ),
 
     // Entity Form (Add/Edit)
     GetPage(
       name: AppRoutes.entityForm,
-      page: () => const _PlaceholderPage(title: 'Entity Form'),
-      // binding: EntityFormBinding(),
+      page: () => const EntityFormPage(),
+      binding: EntityFormBinding(),
       transition: Transition.rightToLeft,
     ),
   ];
-}
-
-/// Temporary placeholder page until actual pages are created
-class _PlaceholderPage extends StatelessWidget {
-  final String title;
-
-  const _PlaceholderPage({required this.title});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: Center(
-        child: Text(
-          '$title\n(Coming Soon)',
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 24),
-        ),
-      ),
-    );
-  }
 }

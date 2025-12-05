@@ -109,37 +109,37 @@
 ## Phase 3: Authentication & Profile
 
 ### 3.1 Auth Setup
-- ⬜ Configure Email/Password Auth
-- ⬜ Configure Anonymous Auth
-- ⬜ AuthController
-- ⬜ AuthRepository
-- ⬜ Handle auth state changes
+- ✅ Configure Email/Password Auth
+- ✅ Configure Anonymous Auth
+- ✅ AuthController
+- ✅ AuthRepository
+- ✅ Handle auth state changes
 
 ### 3.2 Login Screen
-- ⬜ Chinese-style design
-- ⬜ Email/Password form
-- ⬜ Sign Up option
-- ⬜ Continue as Guest (Anonymous) button
+- ✅ Chinese-style design
+- ✅ Email/Password form
+- ✅ Sign Up option
+- ✅ Continue as Guest (Anonymous) button
 
 ### 3.3 Profile Screen
-- ⬜ User avatar and name
-- ⬜ Login/Logout button
-- ⬜ My Reviews section
-- ⬜ Admin Dashboard link (if admin)
-- ⬜ ProfileController
+- ✅ User avatar and name
+- ✅ Login/Logout button
+- ✅ My Reviews section
+- ✅ Admin Dashboard link (if admin)
+- ✅ ProfileController
 
 ---
 
 ## Phase 4: Reviews & Ratings
 
 ### 4.1 Review System
-- ⬜ ReviewRepository
-- ⬜ Star rating widget
-- ⬜ Review form (bottom sheet)
-- ⬜ Submit review functionality
-- ⬜ Display average rating on entities
-- ⬜ Review card widget
-- ⬜ Edit/Delete own review
+- ✅ ReviewRepository
+- ✅ Star rating widget
+- ✅ Review form (bottom sheet)
+- ✅ Submit review functionality
+- ✅ Display average rating on entities
+- ✅ Review card widget
+- ✅ Edit/Delete own review
 
 ---
 

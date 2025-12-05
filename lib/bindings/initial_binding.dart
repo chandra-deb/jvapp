@@ -1,5 +1,7 @@
 import 'package:get/get.dart';
 import '../app/data/providers/local_storage_provider.dart';
+import '../app/data/repositories/auth_repository.dart';
+import '../app/modules/auth/auth_controller.dart';
 
 /// Initial binding that registers global controllers and services
 class InitialBinding extends Bindings {
@@ -8,9 +10,10 @@ class InitialBinding extends Bindings {
     // Local Storage Provider (singleton)
     Get.put<LocalStorageProvider>(LocalStorageProvider(), permanent: true);
 
-    // Add more global services here as needed:
-    // - AuthController
-    // - ConnectivityService
-    // - etc.
+    // Auth Repository (singleton)
+    Get.put<AuthRepository>(AuthRepository(), permanent: true);
+
+    // Auth Controller (singleton - manages global auth state)
+    Get.put<AuthController>(AuthController(), permanent: true);
   }
 }

@@ -1,0 +1,537 @@
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../data/models/category_model.dart';
+import '../../../data/models/entity_model.dart';
+
+/// Controller for Entity Form (Add/Edit)
+class EntityFormController extends GetxController {
+  final SupabaseClient _supabase = Supabase.instance.client;
+  final ImagePicker _imagePicker = ImagePicker();
+
+  // Form key
+  final formKey = GlobalKey<FormState>();
+
+  // Text controllers
+  final nameController = TextEditingController();
+  final descriptionController = TextEditingController();
+  final addressController = TextEditingController();
+  final openingHoursController = TextEditingController();
+
+  // Observable states
+  final RxList<CategoryModel> categories = <CategoryModel>[].obs;
+  final Rxn<String> selectedCategoryId = Rxn<String>();
+  final RxList<PhoneNumberEntry> phoneNumbers = <PhoneNumberEntry>[].obs;
+  final RxList<MediaItem> mediaItems = <MediaItem>[].obs;
+  final RxBool isLoading = false.obs;
+  final RxBool isEditing = false.obs;
+  final RxBool isCategoriesLoading = true.obs;
+  final Rxn<EntityModel> editingEntity = Rxn<EntityModel>();
+
+  @override
+  void onInit() {
+    super.onInit();
+    _fetchCategories();
+
+    // Check if editing existing entity
+    final arguments = Get.arguments;
+    if (arguments is EntityModel) {
+      isEditing.value = true;
+      editingEntity.value = arguments;
+      _populateForm(arguments);
+    } else {
+      // Add one empty phone number field by default
+      addPhoneNumber();
+    }
+  }
+
+  @override
+  void onClose() {
+    nameController.dispose();
+    descriptionController.dispose();
+    addressController.dispose();
+    openingHoursController.dispose();
+    for (var entry in phoneNumbers) {
+      entry.labelController.dispose();
+      entry.numberController.dispose();
+    }
+    super.onClose();
+  }
+
+  /// Fetch categories for dropdown
+  Future<void> _fetchCategories() async {
+    isCategoriesLoading.value = true;
+    try {
+      final response = await _supabase
+          .from('categories')
+          .select()
+          .order('name', ascending: true);
+
+      categories.assignAll(
+        (response as List).map((json) => CategoryModel.fromJson(json)).toList(),
+      );
+    } catch (e) {
+      Get.snackbar(
+        'Error',
+        'Failed to load categories: $e',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+    } finally {
+      isCategoriesLoading.value = false;
+    }
+  }
+
+  /// Populate form with existing entity data
+  void _populateForm(EntityModel entity) {
+    nameController.text = entity.name;
+    descriptionController.text = entity.description ?? '';
+    addressController.text = entity.address ?? '';
+    openingHoursController.text = entity.openingHours ?? '';
+    selectedCategoryId.value = entity.categoryId;
+
+    // Populate phone numbers
+    for (var phone in entity.phoneNumbers) {
+      phoneNumbers.add(
+        PhoneNumberEntry(
+          labelController: TextEditingController(text: phone.label),
+          numberController: TextEditingController(text: phone.number),
+        ),
+      );
+    }
+    if (phoneNumbers.isEmpty) {
+      addPhoneNumber();
+    }
+
+    // Populate existing media
+    if (entity.media != null) {
+      for (var media in entity.media!) {
+        mediaItems.add(
+          MediaItem(
+            id: media.id,
+            url: media.mediaUrl,
+            type: media.isImage ? MediaType.image : MediaType.video,
+            isPrimary: media.isPrimary,
+            isExisting: true,
+          ),
+        );
+      }
+    }
+  }
+
+  /// Select category
+  void selectCategory(String? categoryId) {
+    selectedCategoryId.value = categoryId;
+  }
+
+  /// Add phone number field
+  void addPhoneNumber() {
+    phoneNumbers.add(
+      PhoneNumberEntry(
+        labelController: TextEditingController(),
+        numberController: TextEditingController(),
+      ),
+    );
+  }
+
+  /// Remove phone number field
+  void removePhoneNumber(int index) {
+    if (phoneNumbers.length > 1) {
+      phoneNumbers[index].labelController.dispose();
+      phoneNumbers[index].numberController.dispose();
+      phoneNumbers.removeAt(index);
+    }
+  }
+
+  /// Pick image from camera
+  Future<void> pickImageFromCamera() async {
+    try {
+      final XFile? image = await _imagePicker.pickImage(
+        source: ImageSource.camera,
+        imageQuality: 80,
+        maxWidth: 1920,
+        maxHeight: 1080,
+      );
+
+      if (image != null) {
+        mediaItems.add(
+          MediaItem(
+            file: File(image.path),
+            type: MediaType.image,
+            isPrimary: mediaItems.isEmpty,
+            isExisting: false,
+          ),
+        );
+      }
+    } catch (e) {
+      Get.snackbar(
+        'Error',
+        'Failed to capture image: $e',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+    }
+  }
+
+  /// Pick image from gallery
+  Future<void> pickImageFromGallery() async {
+    try {
+      final List<XFile> images = await _imagePicker.pickMultiImage(
+        imageQuality: 80,
+        maxWidth: 1920,
+        maxHeight: 1080,
+      );
+
+      for (var image in images) {
+        mediaItems.add(
+          MediaItem(
+            file: File(image.path),
+            type: MediaType.image,
+            isPrimary: mediaItems.isEmpty,
+            isExisting: false,
+          ),
+        );
+      }
+    } catch (e) {
+      Get.snackbar(
+        'Error',
+        'Failed to pick images: $e',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+    }
+  }
+
+  /// Pick video
+  Future<void> pickVideo() async {
+    try {
+      final XFile? video = await _imagePicker.pickVideo(
+        source: ImageSource.gallery,
+        maxDuration: const Duration(minutes: 2),
+      );
+
+      if (video != null) {
+        mediaItems.add(
+          MediaItem(
+            file: File(video.path),
+            type: MediaType.video,
+            isPrimary: false,
+            isExisting: false,
+          ),
+        );
+      }
+    } catch (e) {
+      Get.snackbar(
+        'Error',
+        'Failed to pick video: $e',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+    }
+  }
+
+  /// Record video
+  Future<void> recordVideo() async {
+    try {
+      final XFile? video = await _imagePicker.pickVideo(
+        source: ImageSource.camera,
+        maxDuration: const Duration(minutes: 2),
+      );
+
+      if (video != null) {
+        mediaItems.add(
+          MediaItem(
+            file: File(video.path),
+            type: MediaType.video,
+            isPrimary: false,
+            isExisting: false,
+          ),
+        );
+      }
+    } catch (e) {
+      Get.snackbar(
+        'Error',
+        'Failed to record video: $e',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+    }
+  }
+
+  /// Remove media
+  void removeMedia(int index) {
+    final item = mediaItems[index];
+    if (item.isPrimary && mediaItems.length > 1) {
+      // Set next item as primary
+      final nextPrimary = mediaItems.firstWhereOrNull(
+        (m) => m != item && m.type == MediaType.image,
+      );
+      if (nextPrimary != null) {
+        nextPrimary.isPrimary = true;
+      }
+    }
+    mediaItems.removeAt(index);
+  }
+
+  /// Set media as primary
+  void setPrimaryMedia(int index) {
+    for (int i = 0; i < mediaItems.length; i++) {
+      mediaItems[i].isPrimary = i == index;
+    }
+    mediaItems.refresh();
+  }
+
+  /// Validate and save entity
+  Future<void> saveEntity() async {
+    if (!formKey.currentState!.validate()) {
+      return;
+    }
+
+    if (selectedCategoryId.value == null) {
+      Get.snackbar(
+        'Error',
+        'Please select a category',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+      );
+      return;
+    }
+
+    isLoading.value = true;
+
+    try {
+      String entityId;
+
+      if (isEditing.value) {
+        entityId = await _updateEntity();
+      } else {
+        entityId = await _createEntity();
+      }
+
+      // Upload new media
+      await _uploadMedia(entityId);
+
+      Get.back(result: true);
+      Get.snackbar(
+        'Success',
+        isEditing.value
+            ? 'Entity updated successfully'
+            : 'Entity created successfully',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.green,
+        colorText: Colors.white,
+      );
+    } catch (e) {
+      Get.snackbar(
+        'Error',
+        'Failed to save entity: $e',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+      );
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  /// Create new entity
+  Future<String> _createEntity() async {
+    final response = await _supabase
+        .from('entities')
+        .insert({
+          'category_id': selectedCategoryId.value,
+          'name': nameController.text.trim(),
+          'description': descriptionController.text.trim().isNotEmpty
+              ? descriptionController.text.trim()
+              : null,
+          'address': addressController.text.trim().isNotEmpty
+              ? addressController.text.trim()
+              : null,
+          'phone_numbers': _getPhoneNumbers(),
+          'opening_hours': openingHoursController.text.trim().isNotEmpty
+              ? openingHoursController.text.trim()
+              : null,
+        })
+        .select('id')
+        .single();
+
+    return response['id'] as String;
+  }
+
+  /// Update existing entity
+  Future<String> _updateEntity() async {
+    await _supabase
+        .from('entities')
+        .update({
+          'category_id': selectedCategoryId.value,
+          'name': nameController.text.trim(),
+          'description': descriptionController.text.trim().isNotEmpty
+              ? descriptionController.text.trim()
+              : null,
+          'address': addressController.text.trim().isNotEmpty
+              ? addressController.text.trim()
+              : null,
+          'phone_numbers': _getPhoneNumbers(),
+          'opening_hours': openingHoursController.text.trim().isNotEmpty
+              ? openingHoursController.text.trim()
+              : null,
+          'updated_at': DateTime.now().toIso8601String(),
+        })
+        .eq('id', editingEntity.value!.id);
+
+    return editingEntity.value!.id;
+  }
+
+  /// Get phone numbers as JSON list
+  List<Map<String, String>> _getPhoneNumbers() {
+    return phoneNumbers
+        .where(
+          (entry) =>
+              entry.labelController.text.trim().isNotEmpty ||
+              entry.numberController.text.trim().isNotEmpty,
+        )
+        .map(
+          (entry) => {
+            'label': entry.labelController.text.trim(),
+            'number': entry.numberController.text.trim(),
+          },
+        )
+        .toList();
+  }
+
+  /// Upload new media files
+  Future<void> _uploadMedia(String entityId) async {
+    final newMedia = mediaItems
+        .where((m) => !m.isExisting && m.file != null)
+        .toList();
+
+    for (var media in newMedia) {
+      try {
+        final file = media.file!;
+        final fileName =
+            '${entityId}_${DateTime.now().millisecondsSinceEpoch}_${file.path.split('/').last}';
+        final bucket = media.type == MediaType.image
+            ? 'entity-images'
+            : 'entity-videos';
+
+        // Upload to storage
+        await _supabase.storage.from(bucket).upload(fileName, file);
+
+        // Get public URL
+        final publicUrl = _supabase.storage.from(bucket).getPublicUrl(fileName);
+
+        // Insert media record
+        await _supabase.from('entity_media').insert({
+          'entity_id': entityId,
+          'media_url': publicUrl,
+          'media_type': media.type == MediaType.image ? 'image' : 'video',
+          'is_primary': media.isPrimary,
+          'uploaded_by': _supabase.auth.currentUser?.id,
+        });
+      } catch (e) {
+        print('Error uploading media: $e');
+      }
+    }
+  }
+
+  /// Delete entity
+  Future<void> deleteEntity() async {
+    if (editingEntity.value == null) return;
+
+    final confirmed = await Get.dialog<bool>(
+      AlertDialog(
+        title: const Text('Delete Entity'),
+        content: Text(
+          'Are you sure you want to delete "${editingEntity.value!.name}"?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Get.back(result: false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Get.back(result: true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      isLoading.value = true;
+      try {
+        // Delete media from storage first
+        for (var media in mediaItems.where((m) => m.isExisting)) {
+          try {
+            final uri = Uri.parse(media.url!);
+            final pathSegments = uri.pathSegments;
+            final bucket = media.type == MediaType.image
+                ? 'entity-images'
+                : 'entity-videos';
+            final fileName = pathSegments.last;
+            await _supabase.storage.from(bucket).remove([fileName]);
+          } catch (e) {
+            print('Error deleting media file: $e');
+          }
+        }
+
+        // Delete entity (cascades to entity_media)
+        await _supabase
+            .from('entities')
+            .delete()
+            .eq('id', editingEntity.value!.id);
+
+        Get.back(result: true);
+        Get.snackbar(
+          'Success',
+          'Entity deleted successfully',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.green,
+          colorText: Colors.white,
+        );
+      } catch (e) {
+        Get.snackbar(
+          'Error',
+          'Failed to delete entity: $e',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.red,
+          colorText: Colors.white,
+        );
+      } finally {
+        isLoading.value = false;
+      }
+    }
+  }
+}
+
+/// Phone number entry with controllers
+class PhoneNumberEntry {
+  final TextEditingController labelController;
+  final TextEditingController numberController;
+
+  PhoneNumberEntry({
+    required this.labelController,
+    required this.numberController,
+  });
+}
+
+/// Media type enum
+enum MediaType { image, video }
+
+/// Media item class
+class MediaItem {
+  final String? id;
+  final File? file;
+  final String? url;
+  final MediaType type;
+  bool isPrimary;
+  final bool isExisting;
+
+  MediaItem({
+    this.id,
+    this.file,
+    this.url,
+    required this.type,
+    this.isPrimary = false,
+    required this.isExisting,
+  });
+}
