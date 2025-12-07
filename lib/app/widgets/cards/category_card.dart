@@ -5,130 +5,172 @@ import '../../core/theme/app_text_styles.dart';
 import '../../data/models/category_model.dart';
 
 /// Category card widget for grid display
-class CategoryCard extends StatelessWidget {
+class CategoryCard extends StatefulWidget {
   final CategoryModel category;
   final VoidCallback onTap;
 
   const CategoryCard({super.key, required this.category, required this.onTap});
 
   @override
+  State<CategoryCard> createState() => _CategoryCardState();
+}
+
+class _CategoryCardState extends State<CategoryCard> {
+  bool _isPressed = false;
+
+  @override
   Widget build(BuildContext context) {
     // Parse color from hex string
-    final Color categoryColor = _parseColor(category.color);
+    final Color categoryColor = _parseColor(widget.category.color);
 
     return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        decoration: BoxDecoration(
-          color: AppColors.pureWhite,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.08),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              // Background image or gradient
-              if (category.imageUrl != null)
-                CachedNetworkImage(
-                  imageUrl: category.imageUrl!,
-                  fit: BoxFit.cover,
-                  placeholder: (context, url) => Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          categoryColor.withValues(alpha: 0.3),
-                          categoryColor.withValues(alpha: 0.6),
-                        ],
-                      ),
-                    ),
-                  ),
-                  errorWidget: (context, url, error) =>
-                      _buildGradientBackground(categoryColor),
-                )
-              else
-                _buildGradientBackground(categoryColor),
-
-              // Overlay gradient
-              Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.transparent,
-                      Colors.black.withValues(alpha: 0.4),
-                    ],
-                    stops: const [0.3, 1.0],
-                  ),
-                ),
+      onTap: widget.onTap,
+      onTapDown: (_) => setState(() => _isPressed = true),
+      onTapUp: (_) => setState(() => _isPressed = false),
+      onTapCancel: () => setState(() => _isPressed = false),
+      child: AnimatedScale(
+        scale: _isPressed ? 0.95 : 1.0,
+        duration: const Duration(milliseconds: 150),
+        curve: Curves.easeOut,
+        child: Container(
+          decoration: BoxDecoration(
+            color: AppColors.pureWhite,
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: [
+              BoxShadow(
+                color: categoryColor.withOpacity(0.2),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+                spreadRadius: -2,
               ),
-
-              // Content
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Icon container
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: AppColors.pureWhite.withValues(alpha: 0.9),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(
-                        _getIconData(category.iconName),
-                        color: categoryColor,
-                        size: 24,
-                      ),
-                    ),
-                    const Spacer(),
-                    // Category name
-                    Text(
-                      category.name,
-                      style: AppTextStyles.titleLarge.copyWith(
-                        color: AppColors.pureWhite,
-                        fontWeight: FontWeight.bold,
-                        shadows: [
-                          Shadow(
-                            color: Colors.black.withValues(alpha: 0.3),
-                            offset: const Offset(0, 1),
-                            blurRadius: 2,
-                          ),
-                        ],
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              ),
-
-              // Decorative corner accent
-              Positioned(
-                top: -20,
-                right: -20,
-                child: Container(
-                  width: 60,
-                  height: 60,
-                  decoration: BoxDecoration(
-                    color: categoryColor.withValues(alpha: 0.3),
-                    shape: BoxShape.circle,
-                  ),
-                ),
+              BoxShadow(
+                color: Colors.black.withOpacity(0.06),
+                blurRadius: 6,
+                offset: const Offset(0, 2),
               ),
             ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                // Background image or gradient
+                if (widget.category.imageUrl != null)
+                  CachedNetworkImage(
+                    imageUrl: widget.category.imageUrl!,
+                    fit: BoxFit.cover,
+                    placeholder: (context, url) => Container(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            categoryColor.withOpacity(0.4),
+                            categoryColor.withOpacity(0.7),
+                          ],
+                        ),
+                      ),
+                    ),
+                    errorWidget: (context, url, error) =>
+                        _buildGradientBackground(categoryColor),
+                  )
+                else
+                  _buildGradientBackground(categoryColor),
+
+                // Overlay gradient
+                Container(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.transparent,
+                        Colors.black.withOpacity(0.25),
+                        Colors.black.withOpacity(0.55),
+                      ],
+                      stops: const [0.2, 0.6, 1.0],
+                    ),
+                  ),
+                ),
+
+                // Content
+                Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Icon container with glow effect
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: AppColors.pureWhite,
+                          borderRadius: BorderRadius.circular(14),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.1),
+                              blurRadius: 8,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: Icon(
+                          _getIconData(widget.category.iconName),
+                          color: categoryColor,
+                          size: 26,
+                        ),
+                      ),
+                      const Spacer(),
+                      // Category name
+                      Text(
+                        widget.category.name,
+                        style: AppTextStyles.titleLarge.copyWith(
+                          color: AppColors.pureWhite,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15,
+                          shadows: [
+                            Shadow(
+                              color: Colors.black.withOpacity(0.4),
+                              offset: const Offset(0, 1),
+                              blurRadius: 3,
+                            ),
+                          ],
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+
+                // Decorative corner accent
+                Positioned(
+                  top: -25,
+                  right: -25,
+                  child: Container(
+                    width: 70,
+                    height: 70,
+                    decoration: BoxDecoration(
+                      color: AppColors.pureWhite.withOpacity(0.12),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+                Positioned(
+                  bottom: -15,
+                  left: -15,
+                  child: Container(
+                    width: 50,
+                    height: 50,
+                    decoration: BoxDecoration(
+                      color: categoryColor.withOpacity(0.3),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -141,7 +183,7 @@ class CategoryCard extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [color.withValues(alpha: 0.6), color.withValues(alpha: 0.9)],
+          colors: [color.withOpacity(0.6), color.withOpacity(0.9)],
         ),
       ),
     );

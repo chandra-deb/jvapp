@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
+import '../../../core/services/optimistic_update_service.dart';
 import '../../../data/models/category_model.dart';
 
 /// Controller for Category Form (Add/Edit)
 class CategoryFormController extends GetxController {
   final SupabaseClient _supabase = Supabase.instance.client;
+  final OptimisticUpdateService _optimisticService =
+      Get.find<OptimisticUpdateService>();
+  final Uuid _uuid = const Uuid();
 
   // Form key
   final formKey = GlobalKey<FormState>();
@@ -123,7 +128,7 @@ class CategoryFormController extends GetxController {
     selectedColor.value = colorHex;
   }
 
-  /// Validate and save category
+  /// Validate and save category with optimistic update
   Future<void> saveCategory() async {
     if (!formKey.currentState!.validate()) {
       return;
@@ -161,28 +166,66 @@ class CategoryFormController extends GetxController {
     }
   }
 
-  /// Create new category
+  /// Create new category with optimistic update
   Future<void> _createCategory() async {
-    await _supabase.from('categories').insert({
-      'name': nameController.text.trim(),
-      'icon_name': selectedIconName.value,
-      'color': selectedColor.value,
-    });
+    // Create optimistic category with temp ID
+    final tempId = _uuid.v4();
+    final optimisticCategory = CategoryModel(
+      id: tempId,
+      name: nameController.text.trim(),
+      iconName: selectedIconName.value,
+      color: selectedColor.value,
+      createdAt: DateTime.now(),
+    );
+
+    // Optimistic update - add to UI instantly
+    await _optimisticService.addCategory(
+      category: optimisticCategory,
+      apiCall: () async {
+        final response = await _supabase
+            .from('categories')
+            .insert({
+              'name': nameController.text.trim(),
+              'icon_name': selectedIconName.value,
+              'color': selectedColor.value,
+            })
+            .select()
+            .single();
+
+        return CategoryModel.fromJson(response);
+      },
+    );
   }
 
-  /// Update existing category
+  /// Update existing category with optimistic update
   Future<void> _updateCategory() async {
-    await _supabase
-        .from('categories')
-        .update({
-          'name': nameController.text.trim(),
-          'icon_name': selectedIconName.value,
-          'color': selectedColor.value,
-        })
-        .eq('id', editingCategory.value!.id);
+    final updatedCategory = editingCategory.value!.copyWith(
+      name: nameController.text.trim(),
+      iconName: selectedIconName.value,
+      color: selectedColor.value,
+    );
+
+    // Optimistic update - update UI instantly
+    await _optimisticService.updateCategory(
+      category: updatedCategory,
+      apiCall: () async {
+        final response = await _supabase
+            .from('categories')
+            .update({
+              'name': nameController.text.trim(),
+              'icon_name': selectedIconName.value,
+              'color': selectedColor.value,
+            })
+            .eq('id', editingCategory.value!.id)
+            .select()
+            .single();
+
+        return CategoryModel.fromJson(response);
+      },
+    );
   }
 
-  /// Delete category
+  /// Delete category with optimistic update
   Future<void> deleteCategory() async {
     if (editingCategory.value == null) return;
 
@@ -210,10 +253,16 @@ class CategoryFormController extends GetxController {
     if (confirmed == true) {
       isLoading.value = true;
       try {
-        await _supabase
-            .from('categories')
-            .delete()
-            .eq('id', editingCategory.value!.id);
+        // Optimistic delete - remove from UI instantly
+        await _optimisticService.deleteCategory(
+          categoryId: editingCategory.value!.id,
+          apiCall: () async {
+            await _supabase
+                .from('categories')
+                .delete()
+                .eq('id', editingCategory.value!.id);
+          },
+        );
 
         Get.back(result: true);
         Get.snackbar(

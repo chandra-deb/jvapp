@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'profile_controller.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/constants/app_constants.dart';
+import '../../widgets/common/connectivity_indicator.dart';
 import '../auth/auth_controller.dart';
 
 /// Profile Screen with user info and settings
@@ -15,26 +16,28 @@ class ProfilePage extends StatelessWidget {
       builder: (controller) => Scaffold(
         backgroundColor: AppColors.warmCream,
         appBar: _buildAppBar(),
-        body: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(AppConstants.spacingMd),
-            child: Column(
-              children: [
-                // User avatar and info
-                _buildProfileHeader(controller),
-                const SizedBox(height: 24),
+        body: ConnectivityIndicator(
+          child: SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(AppConstants.spacingMd),
+              child: Column(
+                children: [
+                  // User avatar and info
+                  _buildProfileHeader(controller),
+                  const SizedBox(height: 24),
 
-                // Profile options
-                _buildProfileOptions(controller),
-                const SizedBox(height: 24),
+                  // Profile options
+                  _buildProfileOptions(controller),
+                  const SizedBox(height: 24),
 
-                // Admin section (if admin)
-                _buildAdminSection(controller),
+                  // Admin section (if admin)
+                  _buildAdminSection(controller),
 
-                // Sign out / Sign in button
-                _buildAuthButton(controller),
-                const SizedBox(height: 32),
-              ],
+                  // Sign out / Sign in button
+                  _buildAuthButton(controller),
+                  const SizedBox(height: 32),
+                ],
+              ),
             ),
           ),
         ),
@@ -70,8 +73,8 @@ class ProfilePage extends StatelessWidget {
         ),
         child: Column(
           children: [
-            // Avatar
-            _buildAvatar(authController),
+            // Avatar with edit button
+            _buildAvatarWithEdit(authController, controller),
             const SizedBox(height: 16),
 
             // Display name
@@ -100,6 +103,225 @@ class ProfilePage extends StatelessWidget {
             ],
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildAvatarWithEdit(
+    AuthController authController,
+    ProfileController controller,
+  ) {
+    return Stack(
+      children: [
+        // Avatar
+        GestureDetector(
+          onTap: authController.isAnonymous
+              ? null
+              : () => _showPhotoOptions(controller, authController),
+          child: Obx(
+            () => Stack(
+              children: [
+                _buildAvatar(authController),
+                // Loading overlay
+                if (controller.isUploadingPhoto.value)
+                  Container(
+                    width: 100,
+                    height: 100,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.black.withOpacity(0.5),
+                    ),
+                    child: const Center(
+                      child: CircularProgressIndicator(
+                        color: AppColors.pureWhite,
+                        strokeWidth: 2,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        // Edit badge (only for logged-in users)
+        if (!authController.isAnonymous)
+          Positioned(
+            bottom: 0,
+            right: 0,
+            child: GestureDetector(
+              onTap: () => _showPhotoOptions(controller, authController),
+              child: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: AppColors.chineseRed,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: AppColors.pureWhite, width: 2),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.2),
+                      blurRadius: 4,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: const Icon(
+                  Icons.camera_alt,
+                  color: AppColors.pureWhite,
+                  size: 16,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  void _showPhotoOptions(
+    ProfileController controller,
+    AuthController authController,
+  ) {
+    Get.bottomSheet(
+      Container(
+        padding: const EdgeInsets.all(AppConstants.spacingLg),
+        decoration: const BoxDecoration(
+          color: AppColors.pureWhite,
+          borderRadius: BorderRadius.only(
+            topLeft: Radius.circular(AppConstants.radiusLg),
+            topRight: Radius.circular(AppConstants.radiusLg),
+          ),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Handle bar
+            Container(
+              width: 40,
+              height: 4,
+              margin: const EdgeInsets.only(bottom: 20),
+              decoration: BoxDecoration(
+                color: AppColors.lightGray,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            const Text(
+              'Profile Photo',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: AppColors.darkGray,
+              ),
+            ),
+            const SizedBox(height: 24),
+            // Camera option
+            _buildPhotoOption(
+              icon: Icons.camera_alt_rounded,
+              title: 'Take Photo',
+              onTap: () {
+                Get.back();
+                controller.takePhotoWithCamera();
+              },
+            ),
+            const SizedBox(height: 12),
+            // Gallery option
+            _buildPhotoOption(
+              icon: Icons.photo_library_rounded,
+              title: 'Choose from Gallery',
+              onTap: () {
+                Get.back();
+                controller.pickImageFromGallery();
+              },
+            ),
+            // Remove photo option (only if there's an avatar)
+            if (authController.avatarUrl != null &&
+                authController.avatarUrl!.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              _buildPhotoOption(
+                icon: Icons.delete_rounded,
+                title: 'Remove Photo',
+                isDestructive: true,
+                onTap: () {
+                  Get.back();
+                  _confirmRemovePhoto(controller);
+                },
+              ),
+            ],
+            const SizedBox(height: 16),
+            // Cancel button
+            SizedBox(
+              width: double.infinity,
+              child: TextButton(
+                onPressed: () => Get.back(),
+                child: const Text(
+                  'Cancel',
+                  style: TextStyle(color: AppColors.mediumGray),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPhotoOption({
+    required IconData icon,
+    required String title,
+    required VoidCallback onTap,
+    bool isDestructive = false,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppConstants.spacingMd,
+          vertical: AppConstants.spacingSm + 4,
+        ),
+        decoration: BoxDecoration(
+          color: isDestructive
+              ? AppColors.error.withOpacity(0.1)
+              : AppColors.chineseRed.withOpacity(0.1),
+          borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              icon,
+              color: isDestructive ? AppColors.error : AppColors.chineseRed,
+              size: 24,
+            ),
+            const SizedBox(width: 16),
+            Text(
+              title,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w500,
+                color: isDestructive ? AppColors.error : AppColors.darkGray,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _confirmRemovePhoto(ProfileController controller) {
+    Get.dialog(
+      AlertDialog(
+        title: const Text('Remove Photo'),
+        content: const Text(
+          'Are you sure you want to remove your profile photo?',
+        ),
+        actions: [
+          TextButton(onPressed: () => Get.back(), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () {
+              Get.back();
+              controller.removeProfilePhoto();
+            },
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+            child: const Text('Remove'),
+          ),
+        ],
       ),
     );
   }
@@ -216,21 +438,6 @@ class ProfilePage extends StatelessWidget {
                 title: 'Edit Profile',
                 onTap: () => _showEditProfileDialog(controller),
               ),
-
-            // My Reviews (only for logged-in users)
-            if (!authController.isAnonymous)
-              _buildOptionItem(
-                icon: Icons.rate_review_outlined,
-                title: 'My Reviews',
-                onTap: controller.navigateToMyReviews,
-              ),
-
-            // App Settings
-            _buildOptionItem(
-              icon: Icons.settings_outlined,
-              title: 'Settings',
-              onTap: () {},
-            ),
 
             // About
             _buildOptionItem(

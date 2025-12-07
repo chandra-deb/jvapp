@@ -47,7 +47,6 @@ class AppPages {
       name: AppRoutes.home,
       page: () => const HomePage(),
       binding: HomeBinding(),
-      transition: Transition.fadeIn,
     ),
 
     // Category List Screen
@@ -55,7 +54,6 @@ class AppPages {
       name: AppRoutes.categoryList,
       page: () => const CategoryListPage(),
       binding: CategoryListBinding(),
-      transition: Transition.rightToLeft,
     ),
 
     // Entity Detail Screen
@@ -63,7 +61,6 @@ class AppPages {
       name: AppRoutes.entityDetail,
       page: () => const EntityDetailPage(),
       binding: EntityDetailBinding(),
-      transition: Transition.rightToLeft,
     ),
 
     // Search Screen
@@ -71,7 +68,6 @@ class AppPages {
       name: AppRoutes.search,
       page: () => const SearchPage(),
       binding: SearchBinding(),
-      transition: Transition.downToUp,
     ),
 
     // Login Screen
@@ -79,7 +75,6 @@ class AppPages {
       name: AppRoutes.login,
       page: () => const LoginPage(),
       binding: LoginBinding(),
-      transition: Transition.fadeIn,
     ),
 
     // Profile Screen
@@ -87,7 +82,6 @@ class AppPages {
       name: AppRoutes.profile,
       page: () => const ProfilePage(),
       binding: ProfileBinding(),
-      transition: Transition.rightToLeft,
     ),
 
     // Admin Dashboard
@@ -95,7 +89,6 @@ class AppPages {
       name: AppRoutes.adminDashboard,
       page: () => const AdminDashboardPage(),
       binding: AdminDashboardBinding(),
-      transition: Transition.rightToLeft,
     ),
 
     // Category Form (Add/Edit)
@@ -103,7 +96,6 @@ class AppPages {
       name: AppRoutes.categoryForm,
       page: () => const CategoryFormPage(),
       binding: CategoryFormBinding(),
-      transition: Transition.rightToLeft,
     ),
 
     // Entity Form (Add/Edit)
@@ -111,7 +103,6 @@ class AppPages {
       name: AppRoutes.entityForm,
       page: () => const EntityFormPage(),
       binding: EntityFormBinding(),
-      transition: Transition.rightToLeft,
     ),
   ];
 }

@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../widgets/cards/entity_card.dart';
+import '../../widgets/common/connectivity_indicator.dart';
 import 'search_controller.dart' as search;
 
 /// Search Screen with auto-focus search bar
@@ -14,24 +15,27 @@ class SearchPage extends GetView<search.SearchController> {
     return Scaffold(
       backgroundColor: AppColors.warmCream,
       appBar: _buildAppBar(),
-      body: Obx(() {
-        // Show recent searches if not searched yet
-        if (!controller.hasSearched.value) {
-          return _buildRecentSearches();
-        }
+      body: ConnectivityIndicator(
+        showBanner: false,
+        child: Obx(() {
+          // Show recent searches if not searched yet
+          if (!controller.hasSearched.value) {
+            return _buildRecentSearches();
+          }
 
-        // Show loading
-        if (controller.isSearching.value) {
-          return _buildLoadingView();
-        }
+          // Show loading
+          if (controller.isSearching.value) {
+            return _buildLoadingView();
+          }
 
-        // Show results or empty state
-        if (controller.searchResults.isEmpty) {
-          return _buildEmptyResults();
-        }
+          // Show results or empty state
+          if (controller.searchResults.isEmpty) {
+            return _buildEmptyResults();
+          }
 
-        return _buildSearchResults();
-      }),
+          return _buildSearchResults();
+        }),
+      ),
     );
   }
 
@@ -59,8 +63,10 @@ class SearchPage extends GetView<search.SearchController> {
 
   /// Build search text field
   Widget _buildSearchField() {
+    // Don't autofocus if showing all entities
+    final showAll = Get.arguments != null && Get.arguments['showAll'] == true;
     return TextField(
-      autofocus: true,
+      autofocus: !showAll,
       textInputAction: TextInputAction.search,
       style: AppTextStyles.bodyLarge.copyWith(color: Colors.black),
       cursorColor: AppColors.imperialGold,
@@ -235,7 +241,9 @@ class SearchPage extends GetView<search.SearchController> {
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
           child: Obx(
             () => Text(
-              '${controller.searchResults.length} result${controller.searchResults.length != 1 ? 's' : ''} found',
+              controller.showingAll.value
+                  ? '${controller.searchResults.length} place${controller.searchResults.length != 1 ? 's' : ''}'
+                  : '${controller.searchResults.length} result${controller.searchResults.length != 1 ? 's' : ''} found',
               style: AppTextStyles.bodySmall.copyWith(
                 color: AppColors.mediumGray,
               ),

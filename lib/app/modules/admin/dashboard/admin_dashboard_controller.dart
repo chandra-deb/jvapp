@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../core/services/optimistic_update_service.dart';
 import '../../../data/models/category_model.dart';
 import '../../../data/models/entity_model.dart';
 import '../../../data/repositories/auth_repository.dart';
@@ -10,6 +11,8 @@ import '../../../routes/app_routes.dart';
 class AdminDashboardController extends GetxController {
   final SupabaseClient _supabase = Supabase.instance.client;
   final AuthRepository _authRepository = Get.find<AuthRepository>();
+  final OptimisticUpdateService _optimisticService =
+      Get.find<OptimisticUpdateService>();
 
   // Stats
   final RxInt categoryCount = 0.obs;
@@ -17,9 +20,9 @@ class AdminDashboardController extends GetxController {
   final RxInt reviewCount = 0.obs;
   final RxInt userCount = 0.obs;
 
-  // Recent entities
-  final RxList<EntityModel> recentEntities = <EntityModel>[].obs;
-  final RxList<CategoryModel> categories = <CategoryModel>[].obs;
+  // Bind to optimistic service for instant updates
+  RxList<EntityModel> get recentEntities => _optimisticService.entities;
+  RxList<CategoryModel> get categories => _optimisticService.categories;
 
   // Loading states
   final RxBool isLoading = true.obs;
@@ -29,22 +32,57 @@ class AdminDashboardController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+
+    // Initialize counts from cached data
+    if (_optimisticService.categories.isNotEmpty) {
+      categoryCount.value = _optimisticService.categories.length;
+    }
+    if (_optimisticService.entities.isNotEmpty) {
+      entityCount.value = _optimisticService.entities.length;
+    }
+
     _loadDashboardData();
+
+    // Update counts when data changes
+    ever(_optimisticService.categories, (_) {
+      categoryCount.value = _optimisticService.categories.length;
+    });
+    ever(_optimisticService.entities, (_) {
+      entityCount.value = _optimisticService.entities.length;
+    });
   }
 
   /// Load all dashboard data
   Future<void> _loadDashboardData() async {
-    isLoading.value = true;
+    // Check if we have cached data
+    final hasCachedData =
+        _optimisticService.categories.isNotEmpty ||
+        _optimisticService.entities.isNotEmpty;
+
+    // Only show full loading state if we have NO data
+    if (!hasCachedData) {
+      isLoading.value = true;
+    }
+
     errorMessage.value = '';
 
     try {
+      // Show cached data immediately
+      if (hasCachedData) {
+        categoryCount.value = _optimisticService.categories.length;
+        entityCount.value = _optimisticService.entities.length;
+      }
+
+      // Fetch fresh data from server
       await Future.wait([
         _fetchStats(),
         _fetchRecentEntities(),
         _fetchCategories(),
       ]);
     } catch (e) {
-      errorMessage.value = 'Failed to load dashboard data: $e';
+      if (!hasCachedData) {
+        errorMessage.value = 'Failed to load dashboard data: $e';
+      }
     } finally {
       isLoading.value = false;
     }
@@ -86,7 +124,7 @@ class AdminDashboardController extends GetxController {
     }
   }
 
-  /// Fetch recent entities
+  /// Fetch recent entities and sync to optimistic service
   Future<void> _fetchRecentEntities() async {
     try {
       final response = await _supabase
@@ -95,19 +133,21 @@ class AdminDashboardController extends GetxController {
             *,
             entity_media(*)
           ''')
-          .order('created_at', ascending: false)
-          .limit(5);
+          .order('created_at', ascending: false);
 
-      recentEntities.assignAll(
-        (response as List).map((json) => EntityModel.fromJson(json)).toList(),
-      );
+      final entities = (response as List)
+          .map((json) => EntityModel.fromJson(json))
+          .toList();
+
+      // Sync to optimistic service
+      await _optimisticService.syncEntities(entities);
     } catch (e) {
       print('Error fetching recent entities: $e');
       rethrow;
     }
   }
 
-  /// Fetch all categories
+  /// Fetch all categories and sync to optimistic service
   Future<void> _fetchCategories() async {
     try {
       final response = await _supabase
@@ -115,9 +155,12 @@ class AdminDashboardController extends GetxController {
           .select()
           .order('name', ascending: true);
 
-      categories.assignAll(
-        (response as List).map((json) => CategoryModel.fromJson(json)).toList(),
-      );
+      final fetchedCategories = (response as List)
+          .map((json) => CategoryModel.fromJson(json))
+          .toList();
+
+      // Sync to optimistic service
+      await _optimisticService.syncCategories(fetchedCategories);
     } catch (e) {
       print('Error fetching categories: $e');
       rethrow;
@@ -145,23 +188,38 @@ class AdminDashboardController extends GetxController {
   }
 
   /// Navigate to add new category
-  void goToAddCategory() {
-    Get.toNamed(AppRoutes.categoryForm);
+  Future<void> goToAddCategory() async {
+    final result = await Get.toNamed(AppRoutes.categoryForm);
+    if (result == true) {
+      await refreshData();
+    }
   }
 
   /// Navigate to edit category
-  void goToEditCategory(CategoryModel category) {
-    Get.toNamed(AppRoutes.categoryForm, arguments: category);
+  Future<void> goToEditCategory(CategoryModel category) async {
+    final result = await Get.toNamed(
+      AppRoutes.categoryForm,
+      arguments: category,
+    );
+    if (result == true) {
+      await refreshData();
+    }
   }
 
   /// Navigate to add new entity
-  void goToAddEntity() {
-    Get.toNamed(AppRoutes.entityForm);
+  Future<void> goToAddEntity() async {
+    final result = await Get.toNamed(AppRoutes.entityForm);
+    if (result == true) {
+      await refreshData();
+    }
   }
 
   /// Navigate to edit entity
-  void goToEditEntity(EntityModel entity) {
-    Get.toNamed(AppRoutes.entityForm, arguments: entity);
+  Future<void> goToEditEntity(EntityModel entity) async {
+    final result = await Get.toNamed(AppRoutes.entityForm, arguments: entity);
+    if (result == true) {
+      await refreshData();
+    }
   }
 
   /// Navigate to entity detail
@@ -169,7 +227,7 @@ class AdminDashboardController extends GetxController {
     Get.toNamed(AppRoutes.entityDetailRoute(entity.id), arguments: entity);
   }
 
-  /// Delete category with confirmation
+  /// Delete category with confirmation (optimistic update)
   Future<void> deleteCategory(CategoryModel category) async {
     final confirmed = await Get.dialog<bool>(
       AlertDialog(
@@ -194,8 +252,13 @@ class AdminDashboardController extends GetxController {
 
     if (confirmed == true) {
       try {
-        await _supabase.from('categories').delete().eq('id', category.id);
-        categories.remove(category);
+        // Optimistic delete - UI updates instantly
+        await _optimisticService.deleteCategory(
+          categoryId: category.id,
+          apiCall: () async {
+            await _supabase.from('categories').delete().eq('id', category.id);
+          },
+        );
         categoryCount.value--;
         Get.snackbar(
           'Success',
@@ -212,7 +275,7 @@ class AdminDashboardController extends GetxController {
     }
   }
 
-  /// Delete entity with confirmation
+  /// Delete entity with confirmation (optimistic update)
   Future<void> deleteEntity(EntityModel entity) async {
     final confirmed = await Get.dialog<bool>(
       AlertDialog(
@@ -234,8 +297,13 @@ class AdminDashboardController extends GetxController {
 
     if (confirmed == true) {
       try {
-        await _supabase.from('entities').delete().eq('id', entity.id);
-        recentEntities.remove(entity);
+        // Optimistic delete - UI updates instantly
+        await _optimisticService.deleteEntity(
+          entityId: entity.id,
+          apiCall: () async {
+            await _supabase.from('entities').delete().eq('id', entity.id);
+          },
+        );
         entityCount.value--;
         Get.snackbar(
           'Success',

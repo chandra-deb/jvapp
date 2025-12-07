@@ -9,28 +9,29 @@ class ShimmerLoading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Shimmer.fromColors(
-      baseColor: AppColors.lightGray,
+      baseColor: AppColors.lightGray.withOpacity(0.5),
       highlightColor: AppColors.pureWhite,
+      period: const Duration(milliseconds: 1500),
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // App bar placeholder
             _buildAppBarShimmer(),
-            const SizedBox(height: 24),
+            const SizedBox(height: 32),
 
             // Featured section header
             _buildSectionHeaderShimmer(),
-            const SizedBox(height: 16),
+            const SizedBox(height: 20),
 
             // Featured carousel placeholder
             _buildFeaturedShimmer(),
-            const SizedBox(height: 24),
+            const SizedBox(height: 32),
 
             // Categories section header
             _buildSectionHeaderShimmer(),
-            const SizedBox(height: 16),
+            const SizedBox(height: 20),
 
             // Category grid placeholder
             _buildCategoryGridShimmer(),
@@ -44,43 +45,52 @@ class ShimmerLoading extends StatelessWidget {
     return Row(
       children: [
         Container(
-          width: 40,
-          height: 40,
+          width: 48,
+          height: 48,
           decoration: BoxDecoration(
             color: AppColors.lightGray,
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(14),
           ),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: 14),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              width: 100,
-              height: 16,
+              width: 110,
+              height: 18,
               decoration: BoxDecoration(
                 color: AppColors.lightGray,
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: BorderRadius.circular(6),
               ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 6),
             Container(
-              width: 80,
+              width: 85,
               height: 12,
               decoration: BoxDecoration(
                 color: AppColors.lightGray,
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: BorderRadius.circular(6),
               ),
             ),
           ],
         ),
         const Spacer(),
         Container(
-          width: 40,
-          height: 40,
+          width: 44,
+          height: 44,
           decoration: BoxDecoration(
             color: AppColors.lightGray,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: AppColors.lightGray,
+            borderRadius: BorderRadius.circular(12),
           ),
         ),
       ],
@@ -91,29 +101,29 @@ class ShimmerLoading extends StatelessWidget {
     return Row(
       children: [
         Container(
-          width: 4,
-          height: 24,
+          width: 5,
+          height: 32,
           decoration: BoxDecoration(
             color: AppColors.lightGray,
-            borderRadius: BorderRadius.circular(2),
+            borderRadius: BorderRadius.circular(3),
           ),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: 14),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              width: 120,
-              height: 18,
+              width: 140,
+              height: 20,
               decoration: BoxDecoration(
                 color: AppColors.lightGray,
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: BorderRadius.circular(6),
               ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 6),
             Container(
-              width: 60,
-              height: 12,
+              width: 70,
+              height: 14,
               decoration: BoxDecoration(
                 color: AppColors.lightGray,
                 borderRadius: BorderRadius.circular(4),
@@ -121,23 +131,87 @@ class ShimmerLoading extends StatelessWidget {
             ),
           ],
         ),
+        const Spacer(),
+        Container(
+          width: 80,
+          height: 32,
+          decoration: BoxDecoration(
+            color: AppColors.lightGray,
+            borderRadius: BorderRadius.circular(20),
+          ),
+        ),
       ],
     );
   }
 
   Widget _buildFeaturedShimmer() {
     return SizedBox(
-      height: 200,
+      height: 240,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
+        physics: const NeverScrollableScrollPhysics(),
         itemCount: 3,
         itemBuilder: (context, index) {
           return Container(
-            width: 280,
+            width: 300,
             margin: EdgeInsets.only(right: index < 2 ? 16 : 0),
             decoration: BoxDecoration(
               color: AppColors.lightGray,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Stack(
+              children: [
+                // Fake badge
+                Positioned(
+                  top: 12,
+                  left: 12,
+                  child: Container(
+                    width: 80,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      color: AppColors.lightGray.withOpacity(0.7),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                  ),
+                ),
+                // Fake content
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  bottom: 16,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 180,
+                        height: 20,
+                        decoration: BoxDecoration(
+                          color: AppColors.lightGray.withOpacity(0.7),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Container(
+                        width: 120,
+                        height: 14,
+                        decoration: BoxDecoration(
+                          color: AppColors.lightGray.withOpacity(0.7),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Container(
+                        width: 100,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          color: AppColors.lightGray.withOpacity(0.7),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           );
         },
@@ -153,17 +227,179 @@ class ShimmerLoading extends StatelessWidget {
         crossAxisCount: 2,
         mainAxisSpacing: 16,
         crossAxisSpacing: 16,
-        childAspectRatio: 1.2,
+        childAspectRatio: 1.15,
       ),
       itemCount: 6,
       itemBuilder: (context, index) {
         return Container(
           decoration: BoxDecoration(
             color: AppColors.lightGray,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Stack(
+            children: [
+              // Fake icon container
+              Positioned(
+                top: 14,
+                left: 14,
+                child: Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: AppColors.lightGray.withOpacity(0.7),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+              ),
+              // Fake title
+              Positioned(
+                left: 14,
+                right: 14,
+                bottom: 14,
+                child: Container(
+                  height: 18,
+                  decoration: BoxDecoration(
+                    color: AppColors.lightGray.withOpacity(0.7),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                ),
+              ),
+              // Decorative circles
+              Positioned(
+                top: -25,
+                right: -25,
+                child: Container(
+                  width: 70,
+                  height: 70,
+                  decoration: BoxDecoration(
+                    color: AppColors.lightGray.withOpacity(0.5),
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+            ],
           ),
         );
       },
+    );
+  }
+}
+
+/// Entity list shimmer loading
+class EntityListShimmer extends StatelessWidget {
+  final int itemCount;
+
+  const EntityListShimmer({super.key, this.itemCount = 4});
+
+  @override
+  Widget build(BuildContext context) {
+    return Shimmer.fromColors(
+      baseColor: AppColors.lightGray.withOpacity(0.5),
+      highlightColor: AppColors.pureWhite,
+      period: const Duration(milliseconds: 1500),
+      child: ListView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        itemCount: itemCount,
+        itemBuilder: (context, index) {
+          return Container(
+            margin: const EdgeInsets.only(bottom: 16),
+            decoration: BoxDecoration(
+              color: AppColors.lightGray,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Image placeholder
+                Container(
+                  height: 180,
+                  decoration: const BoxDecoration(
+                    color: AppColors.lightGray,
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.circular(20),
+                    ),
+                  ),
+                  child: Stack(
+                    children: [
+                      Positioned(
+                        top: 12,
+                        right: 12,
+                        child: Container(
+                          width: 60,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: AppColors.lightGray.withOpacity(0.7),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                // Content placeholder
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 200,
+                        height: 20,
+                        decoration: BoxDecoration(
+                          color: AppColors.lightGray.withOpacity(0.7),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Container(
+                        width: double.infinity,
+                        height: 14,
+                        decoration: BoxDecoration(
+                          color: AppColors.lightGray.withOpacity(0.7),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Container(
+                        width: 180,
+                        height: 14,
+                        decoration: BoxDecoration(
+                          color: AppColors.lightGray.withOpacity(0.7),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          Container(
+                            width: 120,
+                            height: 28,
+                            decoration: BoxDecoration(
+                              color: AppColors.lightGray.withOpacity(0.7),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            width: 90,
+                            height: 28,
+                            decoration: BoxDecoration(
+                              color: AppColors.lightGray.withOpacity(0.7),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }
@@ -184,8 +420,9 @@ class ShimmerBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Shimmer.fromColors(
-      baseColor: AppColors.lightGray,
+      baseColor: AppColors.lightGray.withOpacity(0.5),
       highlightColor: AppColors.pureWhite,
+      period: const Duration(milliseconds: 1500),
       child: Container(
         width: width,
         height: height,

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../core/services/connectivity_service.dart';
+import '../../core/services/optimistic_update_service.dart';
 import '../../data/models/entity_model.dart';
 import '../../data/models/review_model.dart';
 import '../../data/providers/local_storage_provider.dart';
@@ -13,6 +15,10 @@ import '../../core/theme/app_colors.dart';
 /// Controller for Entity Detail Screen
 class EntityDetailController extends GetxController {
   final LocalStorageProvider _localStorage = Get.find<LocalStorageProvider>();
+  final ConnectivityService _connectivityService =
+      Get.find<ConnectivityService>();
+  final OptimisticUpdateService _optimisticService =
+      Get.find<OptimisticUpdateService>();
   final SupabaseClient _supabase = Supabase.instance.client;
   final ReviewRepository _reviewRepository = ReviewRepository();
 
@@ -20,13 +26,14 @@ class EntityDetailController extends GetxController {
   late EntityModel entity;
   final RxString entityId = ''.obs;
 
-  // Observable states
-  final Rx<EntityModel?> entityData = Rx<EntityModel?>(null);
+  // Observable states - will be initialized with cached data if available
+  late final Rx<EntityModel?> entityData;
   final RxList<ReviewModel> reviews = <ReviewModel>[].obs;
-  final RxBool isLoading = true.obs;
+  final RxBool isLoading = false.obs;
   final RxBool isLoadingReviews = false.obs;
   final RxString errorMessage = ''.obs;
   final RxBool hasError = false.obs;
+  final RxBool isOfflineMode = false.obs;
 
   // Review states
   final Rx<ReviewModel?> userReview = Rx<ReviewModel?>(null);
@@ -39,43 +46,91 @@ class EntityDetailController extends GetxController {
   User? get currentUser => _supabase.auth.currentUser;
   bool get isLoggedIn => currentUser != null;
   bool get isAnonymous => currentUser?.isAnonymous ?? true;
-  bool get canReview => isLoggedIn && !isAnonymous;
+  bool get canReview =>
+      isLoggedIn && !isAnonymous && _connectivityService.isOnline.value;
+
+  // Constructor - initialize with cached data immediately
+  EntityDetailController() {
+    // Get entity from arguments or cache
+    EntityModel? initialEntity;
+    if (Get.arguments is EntityModel) {
+      initialEntity = Get.arguments as EntityModel;
+      entity = initialEntity;
+      entityId.value = initialEntity.id;
+    } else {
+      final id = Get.parameters['entityId'];
+      if (id != null) {
+        entityId.value = id;
+        initialEntity = _localStorage.getEntityById(id);
+        if (initialEntity != null) {
+          entity = initialEntity;
+        }
+      }
+    }
+
+    // Initialize entityData with cached value (or null)
+    entityData = Rx<EntityModel?>(initialEntity);
+  }
 
   @override
   void onInit() {
     super.onInit();
-    _initEntity();
-  }
 
-  void _initEntity() {
-    // Get entity from arguments
-    if (Get.arguments is EntityModel) {
-      entity = Get.arguments as EntityModel;
-      entityId.value = entity.id;
-      entityData.value = entity;
-    } else {
-      // Try to get entity ID from route parameters
-      final id = Get.parameters['entityId'];
-      if (id != null) {
-        entityId.value = id;
-        // Try to find entity from cache
-        final cachedEntity = _localStorage.getEntityById(id);
-        if (cachedEntity != null) {
-          entity = cachedEntity;
-          entityData.value = cachedEntity;
+    // Start async loading (cached data is already set in constructor)
+    _loadEntityDetails();
+
+    // Auto-refresh when back online
+    _connectivityService.addOnlineCallback(_onBackOnline);
+
+    // Listen to global entity changes (e.g. rating updates)
+    ever(_optimisticService.entities, (_) {
+      if (entityId.value.isNotEmpty) {
+        final updated = _optimisticService.entities.firstWhereOrNull(
+          (e) => e.id == entityId.value,
+        );
+        if (updated != null) {
+          entityData.value = updated;
+          entity = updated;
         }
       }
+    });
+  }
+
+  @override
+  void onClose() {
+    _connectivityService.removeOnlineCallback(_onBackOnline);
+    super.onClose();
+  }
+
+  /// Called when device comes back online
+  void _onBackOnline() {
+    if (entityData.value != null && !isLoading.value) {
+      refreshDetails();
     }
-    _loadEntityDetails();
   }
 
   /// Load full entity details
   Future<void> _loadEntityDetails() async {
     if (entityId.value.isEmpty) return;
 
-    isLoading.value = true;
+    // Only show loading if we don't have cached data
+    if (entityData.value == null) {
+      isLoading.value = true;
+    }
     hasError.value = false;
     errorMessage.value = '';
+    isOfflineMode.value = !_connectivityService.isOnline.value;
+
+    // If offline, use cached data
+    if (!_connectivityService.isOnline.value) {
+      final cachedEntity = _localStorage.getEntityById(entityId.value);
+      if (cachedEntity != null) {
+        entityData.value = cachedEntity;
+        entity = cachedEntity;
+      }
+      isLoading.value = false;
+      return;
+    }
 
     try {
       // Fetch entity with media
@@ -92,13 +147,20 @@ class EntityDetailController extends GetxController {
       entityData.value = fetchedEntity;
       entity = fetchedEntity;
 
-      // Cache the entity
+      // Cache the entity and sync with optimistic service
       await _localStorage.saveEntity(fetchedEntity);
+      await _optimisticService.syncEntity(fetchedEntity);
 
       // Load reviews
       _loadReviews();
     } catch (e) {
-      if (entityData.value == null) {
+      // Try cache on error
+      final cachedEntity = _localStorage.getEntityById(entityId.value);
+      if (cachedEntity != null) {
+        entityData.value = cachedEntity;
+        entity = cachedEntity;
+        isOfflineMode.value = true;
+      } else if (entityData.value == null) {
         hasError.value = true;
         errorMessage.value =
             'Failed to load details. Please check your connection.';
@@ -113,9 +175,18 @@ class EntityDetailController extends GetxController {
     isLoadingReviews.value = true;
 
     try {
+      // First check if we have reviews in optimistic service
+      final cachedReviews = _optimisticService.getEntityReviews(entityId.value);
+      if (cachedReviews.isNotEmpty) {
+        reviews.assignAll(cachedReviews);
+      }
+
       final fetchedReviews = await _reviewRepository.getReviewsForEntity(
         entityId.value,
       );
+
+      // Update service and local list
+      _optimisticService.setEntityReviews(entityId.value, fetchedReviews);
       reviews.assignAll(fetchedReviews);
 
       // Check if current user has a review
@@ -148,16 +219,24 @@ class EntityDetailController extends GetxController {
 
   /// Make phone call
   Future<void> callPhone(String phoneNumber) async {
-    final Uri phoneUri = Uri(scheme: 'tel', path: phoneNumber);
+    // Remove all non-numeric characters except +
+    final cleanNumber = phoneNumber.replaceAll(RegExp(r'[^\d+]'), '');
+    final Uri phoneUri = Uri(scheme: 'tel', path: cleanNumber);
     try {
       if (await canLaunchUrl(phoneUri)) {
         await launchUrl(phoneUri);
       } else {
-        Get.snackbar(
-          'Error',
-          'Could not make phone call',
-          snackPosition: SnackPosition.BOTTOM,
-        );
+        // Try launching anyway as a fallback, or show error
+        // Some devices report false for canLaunchUrl but still work
+        try {
+          await launchUrl(phoneUri);
+        } catch (_) {
+          Get.snackbar(
+            'Error',
+            'Could not make phone call',
+            snackPosition: SnackPosition.BOTTOM,
+          );
+        }
       }
     } catch (e) {
       Get.snackbar(
@@ -207,56 +286,115 @@ class EntityDetailController extends GetxController {
     );
   }
 
-  /// Submit a review (create or update)
+  /// Submit a review (create or update) with optimistic update
   Future<void> _submitReview(int rating, String? comment) async {
     isSubmittingReview.value = true;
 
     try {
-      ReviewModel? result;
-
       if (userReview.value != null) {
         // Update existing review
-        result = await _reviewRepository.updateReview(
-          reviewId: userReview.value!.id,
-          rating: rating,
-          comment: comment,
-        );
-      } else {
-        // Create new review
-        result = await _reviewRepository.createReview(
+        final updatedReview = ReviewModel(
+          id: userReview.value!.id,
           entityId: entityId.value,
           userId: currentUser!.id,
           rating: rating,
           comment: comment,
+          createdAt: userReview.value!.createdAt,
+          updatedAt: DateTime.now(),
+          userName: userReview.value!.userName,
+          userAvatarUrl: userReview.value!.userAvatarUrl,
         );
+
+        // Use optimistic service
+        final result = await _optimisticService.updateReview(
+          entityId: entityId.value,
+          review: updatedReview,
+          apiCall: () => _reviewRepository.updateReview(
+            reviewId: userReview.value!.id,
+            rating: rating,
+            comment: comment,
+          ),
+        );
+
+        if (result != null) {
+          userReview.value = result;
+        }
+      } else {
+        // Create new review
+        final tempId = 'temp_${DateTime.now().millisecondsSinceEpoch}';
+        final optimisticReview = ReviewModel(
+          id: tempId,
+          entityId: entityId.value,
+          userId: currentUser!.id,
+          rating: rating,
+          comment: comment,
+          createdAt: DateTime.now(),
+          updatedAt: DateTime.now(),
+          userName: currentUser?.userMetadata?['full_name'] ?? 'Me',
+          userAvatarUrl: currentUser?.userMetadata?['avatar_url'],
+        );
+
+        // Use optimistic service
+        final result = await _optimisticService.addReview(
+          entityId: entityId.value,
+          review: optimisticReview,
+          apiCall: () => _reviewRepository.createReview(
+            entityId: entityId.value,
+            userId: currentUser!.id,
+            rating: rating,
+            comment: comment,
+          ),
+        );
+
+        if (result != null) {
+          userReview.value = result;
+        }
       }
 
-      if (result != null) {
-        userReview.value = result;
-        // Reload reviews to get updated list
-        await _loadReviews();
-      }
+      // Sync local list with service
+      reviews.assignAll(_optimisticService.getEntityReviews(entityId.value));
+    } catch (e) {
+      // Service handles rollback internally, we just need to sync UI
+      reviews.assignAll(_optimisticService.getEntityReviews(entityId.value));
+
+      Get.snackbar(
+        'Error',
+        'Failed to submit review. Please try again.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
     } finally {
       isSubmittingReview.value = false;
     }
   }
 
-  /// Delete user's review
+  /// Delete user's review with optimistic update
   Future<void> _deleteReview() async {
     if (userReview.value == null) return;
 
     isSubmittingReview.value = true;
+    final reviewId = userReview.value!.id;
 
     try {
-      final success = await _reviewRepository.deleteReview(
-        userReview.value!.id,
+      // Use optimistic service
+      await _optimisticService.deleteReview(
+        entityId: entityId.value,
+        reviewId: reviewId,
+        apiCall: () => _reviewRepository.deleteReview(reviewId),
       );
 
-      if (success) {
-        userReview.value = null;
-        // Reload reviews to get updated list
-        await _loadReviews();
-      }
+      userReview.value = null;
+
+      // Sync local list with service
+      reviews.assignAll(_optimisticService.getEntityReviews(entityId.value));
+    } catch (e) {
+      // Service handles rollback internally
+      reviews.assignAll(_optimisticService.getEntityReviews(entityId.value));
+
+      Get.snackbar(
+        'Error',
+        'Failed to delete review. Please try again.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
     } finally {
       isSubmittingReview.value = false;
     }

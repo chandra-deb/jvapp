@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/profile_model.dart';
 
@@ -170,5 +171,64 @@ class AuthRepository {
       session: _client.auth.currentSession,
       user: response.user,
     );
+  }
+
+  /// Upload avatar image to Supabase Storage
+  Future<String?> uploadAvatar(File imageFile) async {
+    final user = currentUser;
+    if (user == null) return null;
+
+    try {
+      final fileExt = imageFile.path.split('.').last.toLowerCase();
+      final fileName = '${user.id}/avatar.$fileExt';
+      final bytes = await imageFile.readAsBytes();
+
+      // Upload to avatars bucket
+      await _client.storage
+          .from('avatars')
+          .uploadBinary(
+            fileName,
+            bytes,
+            fileOptions: FileOptions(
+              contentType: 'image/$fileExt',
+              upsert: true,
+            ),
+          );
+
+      // Get public URL
+      final publicUrl = _client.storage.from('avatars').getPublicUrl(fileName);
+
+      // Update profile with new avatar URL
+      await updateProfile(avatarUrl: publicUrl);
+
+      return publicUrl;
+    } catch (e) {
+      print('Error uploading avatar: $e');
+      return null;
+    }
+  }
+
+  /// Delete current avatar from storage
+  Future<bool> deleteAvatar() async {
+    final user = currentUser;
+    if (user == null) return false;
+
+    try {
+      // List files in user's folder
+      final files = await _client.storage.from('avatars').list(path: user.id);
+
+      if (files.isNotEmpty) {
+        final filePaths = files.map((f) => '${user.id}/${f.name}').toList();
+        await _client.storage.from('avatars').remove(filePaths);
+      }
+
+      // Update profile to remove avatar URL
+      await updateProfile(avatarUrl: '');
+
+      return true;
+    } catch (e) {
+      print('Error deleting avatar: $e');
+      return false;
+    }
   }
 }

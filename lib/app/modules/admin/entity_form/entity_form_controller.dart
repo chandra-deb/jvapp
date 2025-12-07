@@ -3,13 +3,20 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
+import '../../../core/services/optimistic_update_service.dart';
 import '../../../data/models/category_model.dart';
 import '../../../data/models/entity_model.dart';
+import '../../../data/models/phone_number_model.dart';
+import '../../../widgets/opening_hours/opening_hours_widget.dart';
 
 /// Controller for Entity Form (Add/Edit)
 class EntityFormController extends GetxController {
   final SupabaseClient _supabase = Supabase.instance.client;
+  final OptimisticUpdateService _optimisticService =
+      Get.find<OptimisticUpdateService>();
   final ImagePicker _imagePicker = ImagePicker();
+  final Uuid _uuid = const Uuid();
 
   // Form key
   final formKey = GlobalKey<FormState>();
@@ -18,7 +25,10 @@ class EntityFormController extends GetxController {
   final nameController = TextEditingController();
   final descriptionController = TextEditingController();
   final addressController = TextEditingController();
-  final openingHoursController = TextEditingController();
+
+  // Opening hours entries
+  final RxList<OpeningHoursEntry> openingHoursEntries =
+      <OpeningHoursEntry>[].obs;
 
   // Observable states
   final RxList<CategoryModel> categories = <CategoryModel>[].obs;
@@ -44,6 +54,8 @@ class EntityFormController extends GetxController {
     } else {
       // Add one empty phone number field by default
       addPhoneNumber();
+      // Initialize default opening hours for new entities
+      openingHoursEntries.assignAll(OpeningHoursHelper.createDefault());
     }
   }
 
@@ -52,7 +64,6 @@ class EntityFormController extends GetxController {
     nameController.dispose();
     descriptionController.dispose();
     addressController.dispose();
-    openingHoursController.dispose();
     for (var entry in phoneNumbers) {
       entry.labelController.dispose();
       entry.numberController.dispose();
@@ -88,7 +99,10 @@ class EntityFormController extends GetxController {
     nameController.text = entity.name;
     descriptionController.text = entity.description ?? '';
     addressController.text = entity.address ?? '';
-    openingHoursController.text = entity.openingHours ?? '';
+    // Parse opening hours from stored string
+    openingHoursEntries.assignAll(
+      OpeningHoursHelper.parseFromString(entity.openingHours),
+    );
     selectedCategoryId.value = entity.categoryId;
 
     // Populate phone numbers
@@ -107,15 +121,17 @@ class EntityFormController extends GetxController {
     // Populate existing media
     if (entity.media != null) {
       for (var media in entity.media!) {
-        mediaItems.add(
-          MediaItem(
-            id: media.id,
-            url: media.mediaUrl,
-            type: media.isImage ? MediaType.image : MediaType.video,
-            isPrimary: media.isPrimary,
-            isExisting: true,
-          ),
-        );
+        if (media.isImage) {
+          mediaItems.add(
+            MediaItem(
+              id: media.id,
+              url: media.mediaUrl,
+              type: MediaType.image,
+              isPrimary: media.isPrimary,
+              isExisting: true,
+            ),
+          );
+        }
       }
     }
   }
@@ -201,60 +217,6 @@ class EntityFormController extends GetxController {
     }
   }
 
-  /// Pick video
-  Future<void> pickVideo() async {
-    try {
-      final XFile? video = await _imagePicker.pickVideo(
-        source: ImageSource.gallery,
-        maxDuration: const Duration(minutes: 2),
-      );
-
-      if (video != null) {
-        mediaItems.add(
-          MediaItem(
-            file: File(video.path),
-            type: MediaType.video,
-            isPrimary: false,
-            isExisting: false,
-          ),
-        );
-      }
-    } catch (e) {
-      Get.snackbar(
-        'Error',
-        'Failed to pick video: $e',
-        snackPosition: SnackPosition.BOTTOM,
-      );
-    }
-  }
-
-  /// Record video
-  Future<void> recordVideo() async {
-    try {
-      final XFile? video = await _imagePicker.pickVideo(
-        source: ImageSource.camera,
-        maxDuration: const Duration(minutes: 2),
-      );
-
-      if (video != null) {
-        mediaItems.add(
-          MediaItem(
-            file: File(video.path),
-            type: MediaType.video,
-            isPrimary: false,
-            isExisting: false,
-          ),
-        );
-      }
-    } catch (e) {
-      Get.snackbar(
-        'Error',
-        'Failed to record video: $e',
-        snackPosition: SnackPosition.BOTTOM,
-      );
-    }
-  }
-
   /// Remove media
   void removeMedia(int index) {
     final item = mediaItems[index];
@@ -278,7 +240,7 @@ class EntityFormController extends GetxController {
     mediaItems.refresh();
   }
 
-  /// Validate and save entity
+  /// Validate and save entity with optimistic update
   Future<void> saveEntity() async {
     if (!formKey.currentState!.validate()) {
       return;
@@ -332,52 +294,132 @@ class EntityFormController extends GetxController {
     }
   }
 
-  /// Create new entity
+  /// Create new entity with optimistic update
   Future<String> _createEntity() async {
-    final response = await _supabase
-        .from('entities')
-        .insert({
-          'category_id': selectedCategoryId.value,
-          'name': nameController.text.trim(),
-          'description': descriptionController.text.trim().isNotEmpty
-              ? descriptionController.text.trim()
-              : null,
-          'address': addressController.text.trim().isNotEmpty
-              ? addressController.text.trim()
-              : null,
-          'phone_numbers': _getPhoneNumbers(),
-          'opening_hours': openingHoursController.text.trim().isNotEmpty
-              ? openingHoursController.text.trim()
-              : null,
-        })
-        .select('id')
-        .single();
+    final tempId = _uuid.v4();
+    final now = DateTime.now();
 
-    return response['id'] as String;
+    // Create optimistic entity
+    final openingHoursString = _getOpeningHoursString();
+    final optimisticEntity = EntityModel(
+      id: tempId,
+      categoryId: selectedCategoryId.value!,
+      name: nameController.text.trim(),
+      description: descriptionController.text.trim().isNotEmpty
+          ? descriptionController.text.trim()
+          : null,
+      address: addressController.text.trim().isNotEmpty
+          ? addressController.text.trim()
+          : null,
+      phoneNumbers: _getPhoneNumberModels(),
+      openingHours: openingHoursString.isNotEmpty ? openingHoursString : null,
+      createdAt: now,
+      updatedAt: now,
+    );
+
+    // Optimistic add - UI updates instantly
+    final result = await _optimisticService.addEntity(
+      entity: optimisticEntity,
+      apiCall: () async {
+        final response = await _supabase
+            .from('entities')
+            .insert({
+              'category_id': selectedCategoryId.value,
+              'name': nameController.text.trim(),
+              'description': descriptionController.text.trim().isNotEmpty
+                  ? descriptionController.text.trim()
+                  : null,
+              'address': addressController.text.trim().isNotEmpty
+                  ? addressController.text.trim()
+                  : null,
+              'phone_numbers': _getPhoneNumbers(),
+              'opening_hours': openingHoursString.isNotEmpty
+                  ? openingHoursString
+                  : null,
+            })
+            .select('''
+              *,
+              entity_media(*)
+            ''')
+            .single();
+
+        return EntityModel.fromJson(response);
+      },
+    );
+
+    return result?.id ?? tempId;
   }
 
-  /// Update existing entity
+  /// Update existing entity with optimistic update
   Future<String> _updateEntity() async {
-    await _supabase
-        .from('entities')
-        .update({
-          'category_id': selectedCategoryId.value,
-          'name': nameController.text.trim(),
-          'description': descriptionController.text.trim().isNotEmpty
-              ? descriptionController.text.trim()
-              : null,
-          'address': addressController.text.trim().isNotEmpty
-              ? addressController.text.trim()
-              : null,
-          'phone_numbers': _getPhoneNumbers(),
-          'opening_hours': openingHoursController.text.trim().isNotEmpty
-              ? openingHoursController.text.trim()
-              : null,
-          'updated_at': DateTime.now().toIso8601String(),
-        })
-        .eq('id', editingEntity.value!.id);
+    final now = DateTime.now();
+    final openingHoursString = _getOpeningHoursString();
+
+    // Create updated entity
+    final updatedEntity = editingEntity.value!.copyWith(
+      categoryId: selectedCategoryId.value,
+      name: nameController.text.trim(),
+      description: descriptionController.text.trim().isNotEmpty
+          ? descriptionController.text.trim()
+          : null,
+      address: addressController.text.trim().isNotEmpty
+          ? addressController.text.trim()
+          : null,
+      phoneNumbers: _getPhoneNumberModels(),
+      openingHours: openingHoursString.isNotEmpty ? openingHoursString : null,
+      updatedAt: now,
+    );
+
+    // Optimistic update - UI updates instantly
+    await _optimisticService.updateEntity(
+      entity: updatedEntity,
+      apiCall: () async {
+        final response = await _supabase
+            .from('entities')
+            .update({
+              'category_id': selectedCategoryId.value,
+              'name': nameController.text.trim(),
+              'description': descriptionController.text.trim().isNotEmpty
+                  ? descriptionController.text.trim()
+                  : null,
+              'address': addressController.text.trim().isNotEmpty
+                  ? addressController.text.trim()
+                  : null,
+              'phone_numbers': _getPhoneNumbers(),
+              'opening_hours': openingHoursString.isNotEmpty
+                  ? openingHoursString
+                  : null,
+              'updated_at': now.toIso8601String(),
+            })
+            .eq('id', editingEntity.value!.id)
+            .select('''
+              *,
+              entity_media(*)
+            ''')
+            .single();
+
+        return EntityModel.fromJson(response);
+      },
+    );
 
     return editingEntity.value!.id;
+  }
+
+  /// Get phone numbers as PhoneNumberModel list
+  List<PhoneNumberModel> _getPhoneNumberModels() {
+    return phoneNumbers
+        .where(
+          (entry) =>
+              entry.labelController.text.trim().isNotEmpty ||
+              entry.numberController.text.trim().isNotEmpty,
+        )
+        .map(
+          (entry) => PhoneNumberModel(
+            label: entry.labelController.text.trim(),
+            number: entry.numberController.text.trim(),
+          ),
+        )
+        .toList();
   }
 
   /// Get phone numbers as JSON list
@@ -397,6 +439,11 @@ class EntityFormController extends GetxController {
         .toList();
   }
 
+  /// Get opening hours as formatted string
+  String _getOpeningHoursString() {
+    return OpeningHoursHelper.entriesToString(openingHoursEntries);
+  }
+
   /// Upload new media files
   Future<void> _uploadMedia(String entityId) async {
     final newMedia = mediaItems
@@ -408,9 +455,7 @@ class EntityFormController extends GetxController {
         final file = media.file!;
         final fileName =
             '${entityId}_${DateTime.now().millisecondsSinceEpoch}_${file.path.split('/').last}';
-        final bucket = media.type == MediaType.image
-            ? 'entity-images'
-            : 'entity-videos';
+        const bucket = 'entity-images';
 
         // Upload to storage
         await _supabase.storage.from(bucket).upload(fileName, file);
@@ -422,7 +467,7 @@ class EntityFormController extends GetxController {
         await _supabase.from('entity_media').insert({
           'entity_id': entityId,
           'media_url': publicUrl,
-          'media_type': media.type == MediaType.image ? 'image' : 'video',
+          'media_type': 'image',
           'is_primary': media.isPrimary,
           'uploaded_by': _supabase.auth.currentUser?.id,
         });
@@ -459,26 +504,30 @@ class EntityFormController extends GetxController {
     if (confirmed == true) {
       isLoading.value = true;
       try {
-        // Delete media from storage first
-        for (var media in mediaItems.where((m) => m.isExisting)) {
-          try {
-            final uri = Uri.parse(media.url!);
-            final pathSegments = uri.pathSegments;
-            final bucket = media.type == MediaType.image
-                ? 'entity-images'
-                : 'entity-videos';
-            final fileName = pathSegments.last;
-            await _supabase.storage.from(bucket).remove([fileName]);
-          } catch (e) {
-            print('Error deleting media file: $e');
-          }
-        }
+        // Optimistic delete - UI updates instantly
+        await _optimisticService.deleteEntity(
+          entityId: editingEntity.value!.id,
+          apiCall: () async {
+            // Delete media from storage first
+            for (var media in mediaItems.where((m) => m.isExisting)) {
+              try {
+                final uri = Uri.parse(media.url!);
+                final pathSegments = uri.pathSegments;
+                const bucket = 'entity-images';
+                final fileName = pathSegments.last;
+                await _supabase.storage.from(bucket).remove([fileName]);
+              } catch (e) {
+                print('Error deleting media file: $e');
+              }
+            }
 
-        // Delete entity (cascades to entity_media)
-        await _supabase
-            .from('entities')
-            .delete()
-            .eq('id', editingEntity.value!.id);
+            // Delete entity (cascades to entity_media)
+            await _supabase
+                .from('entities')
+                .delete()
+                .eq('id', editingEntity.value!.id);
+          },
+        );
 
         Get.back(result: true);
         Get.snackbar(
@@ -515,7 +564,7 @@ class PhoneNumberEntry {
 }
 
 /// Media type enum
-enum MediaType { image, video }
+enum MediaType { image }
 
 /// Media item class
 class MediaItem {

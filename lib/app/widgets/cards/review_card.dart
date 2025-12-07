@@ -34,20 +34,23 @@ class ReviewCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: isOwnReview
-            ? AppColors.chineseRed.withValues(alpha: 0.05)
+            ? AppColors.chineseRed.withOpacity(0.04)
             : AppColors.pureWhite,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         border: isOwnReview
-            ? Border.all(color: AppColors.chineseRed.withValues(alpha: 0.2))
+            ? Border.all(
+                color: AppColors.chineseRed.withOpacity(0.15),
+                width: 1.5,
+              )
             : null,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
@@ -60,7 +63,7 @@ class ReviewCard extends StatelessWidget {
             children: [
               // Avatar
               _buildAvatar(),
-              const SizedBox(width: 12),
+              const SizedBox(width: 14),
 
               // User name and date
               Expanded(
@@ -81,18 +84,21 @@ class ReviewCard extends StatelessWidget {
                         if (isOwnReview)
                           Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 2,
+                              horizontal: 10,
+                              vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: AppColors.chineseRed.withValues(
-                                alpha: 0.1,
+                              gradient: LinearGradient(
+                                colors: [
+                                  AppColors.chineseRed.withOpacity(0.15),
+                                  AppColors.chineseRed.withOpacity(0.08),
+                                ],
                               ),
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(14),
                             ),
                             child: Text(
-                              'You',
-                              style: AppTextStyles.bodySmall.copyWith(
+                              'Your Review',
+                              style: AppTextStyles.labelSmall.copyWith(
                                 color: AppColors.chineseRed,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -101,27 +107,45 @@ class ReviewCard extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      _formatDate(review.createdAt),
-                      style: AppTextStyles.bodySmall.copyWith(
-                        color: AppColors.mediumGray,
-                      ),
-                    ),
-                    if (entityName != null) ...[
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.place_outlined,
-                            size: 14,
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.access_time_rounded,
+                          size: 12,
+                          color: AppColors.mediumGray,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          _formatDate(review.createdAt),
+                          style: AppTextStyles.bodySmall.copyWith(
                             color: AppColors.mediumGray,
                           ),
-                          const SizedBox(width: 4),
+                        ),
+                      ],
+                    ),
+                    if (entityName != null) ...[
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              color: AppColors.chineseRed.withOpacity(0.1),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: const Icon(
+                              Icons.place_rounded,
+                              size: 12,
+                              color: AppColors.chineseRed,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
                           Expanded(
                             child: Text(
                               entityName!,
                               style: AppTextStyles.bodySmall.copyWith(
-                                color: AppColors.mediumGray,
+                                color: AppColors.darkGray,
+                                fontWeight: FontWeight.w500,
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -133,66 +157,109 @@ class ReviewCard extends StatelessWidget {
                 ),
               ),
 
-              // Rating stars
-              const SizedBox(width: 8),
-              StarRating(
-                rating: review.rating.toDouble(),
-                starSize: 16,
-                spacing: 2,
+              // Rating badge
+              const SizedBox(width: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.imperialGold.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    StarRating(
+                      rating: review.rating.toDouble(),
+                      starSize: 14,
+                      spacing: 1,
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
 
           // Comment
           if (review.comment != null && review.comment!.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Text(
-              review.comment!,
-              style: AppTextStyles.bodyMedium.copyWith(
-                color: AppColors.darkGray,
-                height: 1.5,
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppColors.warmCream.withOpacity(0.5),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                review.comment!,
+                style: AppTextStyles.bodyMedium.copyWith(
+                  color: AppColors.darkGray,
+                  height: 1.6,
+                ),
               ),
             ),
           ],
 
           // Action buttons for own review
           if (isOwnReview && (onEdit != null || onDelete != null)) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 if (onEdit != null)
-                  TextButton.icon(
-                    onPressed: onEdit,
-                    icon: const Icon(Icons.edit_outlined, size: 18),
-                    label: const Text('Edit'),
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppColors.indigoBlue,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                    ),
+                  _buildActionButton(
+                    icon: Icons.edit_rounded,
+                    label: 'Edit',
+                    color: AppColors.indigoBlue,
+                    onPressed: onEdit!,
                   ),
                 if (onDelete != null) ...[
-                  const SizedBox(width: 8),
-                  TextButton.icon(
-                    onPressed: onDelete,
-                    icon: const Icon(Icons.delete_outline, size: 18),
-                    label: const Text('Delete'),
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppColors.error,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                    ),
+                  const SizedBox(width: 10),
+                  _buildActionButton(
+                    icon: Icons.delete_rounded,
+                    label: 'Delete',
+                    color: AppColors.error,
+                    onPressed: onDelete!,
                   ),
                 ],
               ],
             ),
           ],
         ],
+      ),
+    );
+  }
+
+  Widget _buildActionButton({
+    required IconData icon,
+    required String label,
+    required Color color,
+    required VoidCallback onPressed,
+  }) {
+    return Material(
+      color: color.withOpacity(0.08),
+      borderRadius: BorderRadius.circular(10),
+      child: InkWell(
+        onTap: onPressed,
+        borderRadius: BorderRadius.circular(10),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 16, color: color),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: AppTextStyles.labelMedium.copyWith(
+                  color: color,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

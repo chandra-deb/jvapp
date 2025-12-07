@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -16,16 +17,22 @@ class AuthController extends GetxController {
   final RxBool isLoading = false.obs;
   final RxBool isAdmin = false.obs;
   final RxString errorMessage = ''.obs;
+  final RxBool _isGuestMode = false.obs;
 
   // Getters
   User? get user => _user.value;
   ProfileModel? get profile => _profile.value;
   bool get isLoggedIn => _user.value != null;
-  bool get isAnonymous => _user.value?.isAnonymous ?? true;
-  String get displayName => _profile.value?.displayName ?? 'Guest';
-  String get initials => _profile.value?.initials ?? 'G';
-  String? get avatarUrl => _profile.value?.avatarUrl;
-  String? get email => _user.value?.email;
+  bool get isGuestMode => _isGuestMode.value;
+  bool get isAnonymous =>
+      _isGuestMode.value || (_user.value?.isAnonymous ?? true);
+  String get displayName =>
+      _isGuestMode.value ? 'Guest' : (_profile.value?.displayName ?? 'Guest');
+  String get initials =>
+      _isGuestMode.value ? 'G' : (_profile.value?.initials ?? 'G');
+  String? get avatarUrl =>
+      _isGuestMode.value ? null : _profile.value?.avatarUrl;
+  String? get email => _isGuestMode.value ? null : _user.value?.email;
 
   StreamSubscription<AuthState>? _authSubscription;
 
@@ -159,32 +166,25 @@ class AuthController extends GetxController {
     }
   }
 
-  /// Sign in as guest (anonymous)
+  /// Sign in as guest (no account needed)
   Future<bool> signInAsGuest() async {
-    try {
-      isLoading.value = true;
-      errorMessage.value = '';
-
-      await _authRepository.signInAnonymously();
-      _showSuccessSnackbar('Signed in as guest');
-      return true;
-    } on AuthException catch (e) {
-      errorMessage.value = e.message;
-      _showErrorSnackbar(e.message);
-      return false;
-    } catch (e) {
-      errorMessage.value = 'An unexpected error occurred';
-      _showErrorSnackbar('An unexpected error occurred');
-      return false;
-    } finally {
-      isLoading.value = false;
-    }
+    _isGuestMode.value = true;
+    _showSuccessSnackbar('Browsing as guest');
+    return true;
   }
 
   /// Sign out
   Future<void> signOut() async {
     try {
       isLoading.value = true;
+
+      // If in guest mode, just clear the flag and go to login
+      if (_isGuestMode.value) {
+        _isGuestMode.value = false;
+        Get.offAllNamed(AppRoutes.login);
+        return;
+      }
+
       await _authRepository.signOut();
       _clearProfile();
       _showSuccessSnackbar('Signed out successfully');
@@ -217,6 +217,56 @@ class AuthController extends GetxController {
     } catch (e) {
       errorMessage.value = 'Error updating profile';
       _showErrorSnackbar('Error updating profile');
+      return false;
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  /// Upload and update avatar
+  Future<bool> uploadAvatar(File imageFile) async {
+    try {
+      isLoading.value = true;
+      errorMessage.value = '';
+
+      final avatarUrl = await _authRepository.uploadAvatar(imageFile);
+
+      if (avatarUrl != null) {
+        // Reload profile to get updated avatar URL
+        await _loadProfile();
+        _showSuccessSnackbar('Profile photo updated');
+        return true;
+      }
+
+      _showErrorSnackbar('Failed to upload photo');
+      return false;
+    } catch (e) {
+      errorMessage.value = 'Error uploading photo';
+      _showErrorSnackbar('Error uploading photo');
+      return false;
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  /// Delete avatar
+  Future<bool> deleteAvatar() async {
+    try {
+      isLoading.value = true;
+      errorMessage.value = '';
+
+      final success = await _authRepository.deleteAvatar();
+
+      if (success) {
+        await _loadProfile();
+        _showSuccessSnackbar('Profile photo removed');
+        return true;
+      }
+
+      return false;
+    } catch (e) {
+      errorMessage.value = 'Error removing photo';
+      _showErrorSnackbar('Error removing photo');
       return false;
     } finally {
       isLoading.value = false;

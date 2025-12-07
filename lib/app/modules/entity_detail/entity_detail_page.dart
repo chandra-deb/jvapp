@@ -4,6 +4,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:carousel_slider/carousel_slider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../widgets/common/connectivity_indicator.dart';
 import '../../widgets/common/shimmer_loading.dart';
 import '../../widgets/common/star_rating.dart';
 import '../../widgets/common/fullscreen_image_viewer.dart';
@@ -18,63 +19,71 @@ class EntityDetailPage extends GetView<EntityDetailController> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.warmCream,
-      body: Obx(() {
-        if (controller.isLoading.value && controller.entityData.value == null) {
-          return const SafeArea(child: ShimmerLoading());
-        }
+      body: ConnectivityIndicator(
+        child: Obx(() {
+          // Show loading only when we have no data at all (not cached)
+          if (controller.isLoading.value &&
+              controller.entityData.value == null) {
+            return const SafeArea(child: ShimmerLoading());
+          }
 
-        if (controller.hasError.value && controller.entityData.value == null) {
-          return _buildErrorView();
-        }
+          // Show error only when we have no data at all
+          if (controller.hasError.value &&
+              controller.entityData.value == null) {
+            return _buildErrorView();
+          }
 
-        final entity = controller.entityData.value;
-        if (entity == null) {
-          return const Center(child: Text('Entity not found'));
-        }
+          // Show content if we have data (cached or fresh)
+          final entity = controller.entityData.value;
+          if (entity == null) {
+            return const Center(child: Text('Entity not found'));
+          }
 
-        return CustomScrollView(
-          slivers: [
-            // Image/Video carousel
-            _buildMediaCarousel(entity.imageUrls),
+          return CustomScrollView(
+            slivers: [
+              // Image/Video carousel
+              _buildMediaCarousel(entity.imageUrls),
 
-            // Entity info
-            SliverToBoxAdapter(
-              child: _buildEntityInfo(entity.name, entity.description),
-            ),
+              // Entity info
+              SliverToBoxAdapter(
+                child: _buildEntityInfo(entity.name, entity.description),
+              ),
 
-            // Contact section
-            if (entity.phoneNumbers.isNotEmpty)
-              SliverToBoxAdapter(child: _buildContactSection()),
+              // Contact section
+              if (entity.phoneNumbers.isNotEmpty)
+                SliverToBoxAdapter(child: _buildContactSection()),
 
-            // Details section
-            SliverToBoxAdapter(
-              child: _buildDetailsSection(entity.address, entity.openingHours),
-            ),
+              // Details section
+              SliverToBoxAdapter(
+                child: _buildDetailsSection(
+                  entity.address,
+                  entity.openingHours,
+                ),
+              ),
 
-            // Reviews section
-            _buildReviewsSection(),
+              // Reviews section
+              _buildReviewsSection(),
 
-            // Bottom padding
-            const SliverPadding(padding: EdgeInsets.only(bottom: 100)),
-          ],
-        );
-      }),
+              // Bottom padding
+              const SliverPadding(padding: EdgeInsets.only(bottom: 100)),
+            ],
+          );
+        }),
+      ),
       // Floating action button for reviews
       floatingActionButton: Obx(() {
         if (controller.entityData.value == null) return const SizedBox.shrink();
-        return FloatingActionButton.extended(
+        return FloatingActionButton(
           onPressed: () => controller.showReviewForm(context),
           backgroundColor: AppColors.chineseRed,
           foregroundColor: AppColors.pureWhite,
-          icon: Icon(
+          tooltip: controller.userReview.value != null
+              ? 'Edit Review'
+              : 'Write Review',
+          child: Icon(
             controller.userReview.value != null
                 ? Icons.edit
                 : Icons.rate_review,
-          ),
-          label: Text(
-            controller.userReview.value != null
-                ? 'Edit Review'
-                : 'Write Review',
           ),
         );
       }),
@@ -84,39 +93,31 @@ class EntityDetailPage extends GetView<EntityDetailController> {
   /// Build media carousel
   Widget _buildMediaCarousel(List<String> imageUrls) {
     return SliverAppBar(
-      expandedHeight: 300,
+      expandedHeight: 320,
       pinned: true,
       backgroundColor: AppColors.chineseRed,
       leading: Container(
         margin: const EdgeInsets.all(8),
         decoration: BoxDecoration(
-          color: AppColors.pureWhite.withValues(alpha: 0.9),
+          color: AppColors.pureWhite,
           shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.15),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
         ),
         child: IconButton(
           icon: const Icon(
-            Icons.arrow_back_ios_new,
+            Icons.arrow_back_ios_new_rounded,
             color: AppColors.darkGray,
-            size: 20,
+            size: 18,
           ),
           onPressed: () => Get.back(),
         ),
       ),
-      actions: [
-        Container(
-          margin: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: AppColors.pureWhite.withValues(alpha: 0.9),
-            shape: BoxShape.circle,
-          ),
-          child: IconButton(
-            icon: const Icon(Icons.share, color: AppColors.darkGray, size: 20),
-            onPressed: () {
-              // TODO: Implement share
-            },
-          ),
-        ),
-      ],
       flexibleSpace: FlexibleSpaceBar(
         background: imageUrls.isEmpty
             ? _buildPlaceholderImage()
@@ -160,12 +161,7 @@ class EntityDetailPage extends GetView<EntityDetailController> {
         child: CachedNetworkImage(
           imageUrl: imageUrl,
           fit: BoxFit.cover,
-          placeholder: (context, url) => Container(
-            color: AppColors.lightGray,
-            child: const Center(
-              child: CircularProgressIndicator(color: AppColors.chineseRed),
-            ),
-          ),
+          placeholder: (context, url) => Container(color: AppColors.lightGray),
           errorWidget: (context, url, error) => _buildPlaceholderImage(),
         ),
       ),
@@ -186,14 +182,8 @@ class EntityDetailPage extends GetView<EntityDetailController> {
                   imageUrl: imageUrls[index],
                   fit: BoxFit.cover,
                   width: double.infinity,
-                  placeholder: (context, url) => Container(
-                    color: AppColors.lightGray,
-                    child: const Center(
-                      child: CircularProgressIndicator(
-                        color: AppColors.chineseRed,
-                      ),
-                    ),
-                  ),
+                  placeholder: (context, url) =>
+                      Container(color: AppColors.lightGray),
                   errorWidget: (context, url, error) => Container(
                     color: AppColors.lightGray,
                     child: const Icon(
@@ -246,10 +236,17 @@ class EntityDetailPage extends GetView<EntityDetailController> {
   /// Build entity info section
   Widget _buildEntityInfo(String name, String? description) {
     return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: const BoxDecoration(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
         color: AppColors.pureWhite,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 10,
+            offset: const Offset(0, -4),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -263,6 +260,7 @@ class EntityDetailPage extends GetView<EntityDetailController> {
                   name,
                   style: AppTextStyles.displaySmall.copyWith(
                     fontWeight: FontWeight.bold,
+                    letterSpacing: -0.5,
                   ),
                 ),
               ),
@@ -271,22 +269,31 @@ class EntityDetailPage extends GetView<EntityDetailController> {
               Obx(
                 () => Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
+                    horizontal: 14,
+                    vertical: 8,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.imperialGold.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(20),
+                    gradient: LinearGradient(
+                      colors: [
+                        AppColors.imperialGold.withOpacity(0.2),
+                        AppColors.imperialGold.withOpacity(0.1),
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(
+                      color: AppColors.imperialGold.withOpacity(0.3),
+                      width: 1,
+                    ),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       const Icon(
-                        Icons.star,
-                        size: 18,
+                        Icons.star_rounded,
+                        size: 20,
                         color: AppColors.imperialGold,
                       ),
-                      const SizedBox(width: 4),
+                      const SizedBox(width: 6),
                       Text(
                         controller.averageRating.toStringAsFixed(1),
                         style: AppTextStyles.titleMedium.copyWith(
@@ -309,12 +316,12 @@ class EntityDetailPage extends GetView<EntityDetailController> {
 
           // Description
           if (description != null && description.isNotEmpty) ...[
-            const SizedBox(height: 16),
+            const SizedBox(height: 20),
             Text(
               description,
               style: AppTextStyles.bodyLarge.copyWith(
                 color: AppColors.mediumGray,
-                height: 1.6,
+                height: 1.7,
               ),
             ),
           ],
@@ -326,15 +333,20 @@ class EntityDetailPage extends GetView<EntityDetailController> {
   /// Build contact section
   Widget _buildContactSection() {
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppColors.pureWhite,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 10,
+            color: AppColors.jadeGreen.withOpacity(0.08),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
+          ),
+          BoxShadow(
+            color: Colors.black.withOpacity(0.04),
+            blurRadius: 6,
             offset: const Offset(0, 2),
           ),
         ],
@@ -345,18 +357,23 @@ class EntityDetailPage extends GetView<EntityDetailController> {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: AppColors.jadeGreen.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(8),
+                  gradient: LinearGradient(
+                    colors: [
+                      AppColors.jadeGreen.withOpacity(0.15),
+                      AppColors.jadeGreen.withOpacity(0.08),
+                    ],
+                  ),
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(
-                  Icons.phone,
+                  Icons.phone_rounded,
                   color: AppColors.jadeGreen,
-                  size: 20,
+                  size: 22,
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 14),
               Text(
                 'Contact',
                 style: AppTextStyles.titleLarge.copyWith(
@@ -365,7 +382,7 @@ class EntityDetailPage extends GetView<EntityDetailController> {
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 18),
           Obx(() {
             final entity = controller.entityData.value;
             if (entity == null) return const SizedBox.shrink();
@@ -373,7 +390,7 @@ class EntityDetailPage extends GetView<EntityDetailController> {
             return Column(
               children: entity.phoneNumbers.map((phone) {
                 return Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.only(bottom: 14),
                   child: Row(
                     children: [
                       Expanded(
@@ -385,18 +402,22 @@ class EntityDetailPage extends GetView<EntityDetailController> {
                                 phone.label,
                                 style: AppTextStyles.bodySmall.copyWith(
                                   color: AppColors.mediumGray,
+                                  fontWeight: FontWeight.w500,
                                 ),
                               ),
+                            const SizedBox(height: 2),
                             Text(
                               phone.number,
-                              style: AppTextStyles.titleMedium,
+                              style: AppTextStyles.titleMedium.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ],
                         ),
                       ),
                       ElevatedButton.icon(
                         onPressed: () => controller.callPhone(phone.number),
-                        icon: const Icon(Icons.call, size: 18),
+                        icon: const Icon(Icons.call_rounded, size: 18),
                         label: const Text('Call'),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppColors.jadeGreen,
@@ -425,15 +446,20 @@ class EntityDetailPage extends GetView<EntityDetailController> {
     }
 
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppColors.pureWhite,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 10,
+            color: AppColors.indigoBlue.withOpacity(0.06),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
+          ),
+          BoxShadow(
+            color: Colors.black.withOpacity(0.04),
+            blurRadius: 6,
             offset: const Offset(0, 2),
           ),
         ],
@@ -444,18 +470,23 @@ class EntityDetailPage extends GetView<EntityDetailController> {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: AppColors.indigoBlue.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(8),
+                  gradient: LinearGradient(
+                    colors: [
+                      AppColors.indigoBlue.withOpacity(0.15),
+                      AppColors.indigoBlue.withOpacity(0.08),
+                    ],
+                  ),
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(
-                  Icons.info_outline,
+                  Icons.info_outline_rounded,
                   color: AppColors.indigoBlue,
-                  size: 20,
+                  size: 22,
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 14),
               Text(
                 'Details',
                 style: AppTextStyles.titleLarge.copyWith(
@@ -464,23 +495,23 @@ class EntityDetailPage extends GetView<EntityDetailController> {
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 18),
 
           // Address
           if (address != null) ...[
             _buildDetailRow(
-              icon: Icons.location_on_outlined,
+              icon: Icons.location_on_rounded,
               iconColor: AppColors.chineseRed,
               label: 'Address',
               value: address,
             ),
-            if (openingHours != null) const SizedBox(height: 16),
+            if (openingHours != null) const SizedBox(height: 18),
           ],
 
           // Opening hours
           if (openingHours != null)
             _buildDetailRow(
-              icon: Icons.access_time,
+              icon: Icons.access_time_rounded,
               iconColor: AppColors.jadeGreen,
               label: 'Opening Hours',
               value: openingHours,
@@ -496,27 +527,47 @@ class EntityDetailPage extends GetView<EntityDetailController> {
     required String label,
     required String value,
   }) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, size: 20, color: iconColor),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: AppTextStyles.bodySmall.copyWith(
-                  color: AppColors.mediumGray,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(value, style: AppTextStyles.bodyMedium),
-            ],
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: iconColor.withOpacity(0.05),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: iconColor.withOpacity(0.12),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, size: 20, color: iconColor),
           ),
-        ),
-      ],
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: AppColors.mediumGray,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  value,
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -525,15 +576,20 @@ class EntityDetailPage extends GetView<EntityDetailController> {
     return SliverToBoxAdapter(
       child: Builder(
         builder: (context) => Container(
-          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          padding: const EdgeInsets.all(16),
+          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
             color: AppColors.pureWhite,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(20),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.05),
-                blurRadius: 10,
+                color: AppColors.imperialGold.withOpacity(0.08),
+                blurRadius: 16,
+                offset: const Offset(0, 4),
+              ),
+              BoxShadow(
+                color: Colors.black.withOpacity(0.04),
+                blurRadius: 6,
                 offset: const Offset(0, 2),
               ),
             ],
@@ -544,18 +600,23 @@ class EntityDetailPage extends GetView<EntityDetailController> {
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(8),
+                    padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: AppColors.imperialGold.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(8),
+                      gradient: LinearGradient(
+                        colors: [
+                          AppColors.imperialGold.withOpacity(0.2),
+                          AppColors.imperialGold.withOpacity(0.1),
+                        ],
+                      ),
+                      borderRadius: BorderRadius.circular(12),
                     ),
                     child: const Icon(
-                      Icons.star_outline,
+                      Icons.star_rounded,
                       color: AppColors.imperialGold,
-                      size: 20,
+                      size: 22,
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -566,6 +627,7 @@ class EntityDetailPage extends GetView<EntityDetailController> {
                             fontWeight: FontWeight.bold,
                           ),
                         ),
+                        const SizedBox(height: 4),
                         Obx(
                           () => Row(
                             children: [
@@ -580,6 +642,7 @@ class EntityDetailPage extends GetView<EntityDetailController> {
                                 '${controller.averageRating.toStringAsFixed(1)} (${controller.reviewCount})',
                                 style: AppTextStyles.bodySmall.copyWith(
                                   color: AppColors.mediumGray,
+                                  fontWeight: FontWeight.w500,
                                 ),
                               ),
                             ],
@@ -590,7 +653,7 @@ class EntityDetailPage extends GetView<EntityDetailController> {
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 20),
 
               Obx(() {
                 if (controller.isLoadingReviews.value) {

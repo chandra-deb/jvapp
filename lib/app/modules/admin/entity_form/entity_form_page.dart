@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'entity_form_controller.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../widgets/opening_hours/opening_hours_widget.dart';
 
 /// Entity Form Page (Add/Edit)
 class EntityFormPage extends GetView<EntityFormController> {
@@ -189,12 +191,16 @@ class EntityFormPage extends GetView<EntityFormController> {
     );
   }
 
-  /// Build opening hours field
+  /// Build opening hours field with time pickers
   Widget _buildOpeningHoursField() {
-    return _buildTextField(
-      label: 'Opening Hours',
-      controller: controller.openingHoursController,
-      hint: 'e.g., Mon-Fri: 9AM-6PM',
+    return Obx(
+      () => OpeningHoursWidget(
+        entries: controller.openingHoursEntries.toList(),
+        onChanged: () {
+          // Force refresh to update the display
+          controller.openingHoursEntries.refresh();
+        },
+      ),
     );
   }
 
@@ -307,48 +313,71 @@ class EntityFormPage extends GetView<EntityFormController> {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AppColors.lightGray),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            flex: 2,
-            child: TextField(
-              controller: entry.labelController,
-              decoration: const InputDecoration(
-                hintText: 'Label',
-                border: InputBorder.none,
-                isDense: true,
+          Row(
+            children: [
+              Expanded(
+                flex: 2,
+                child: TextFormField(
+                  controller: entry.labelController,
+                  decoration: const InputDecoration(
+                    hintText: 'Label (e.g., Mobile)',
+                    border: InputBorder.none,
+                    isDense: true,
+                  ),
+                ),
               ),
-            ),
-          ),
-          Container(
-            width: 1,
-            height: 24,
-            color: AppColors.lightGray,
-            margin: const EdgeInsets.symmetric(horizontal: 12),
-          ),
-          Expanded(
-            flex: 3,
-            child: TextField(
-              controller: entry.numberController,
-              keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(
-                hintText: 'Phone number',
-                border: InputBorder.none,
-                isDense: true,
+              Container(
+                width: 1,
+                height: 24,
+                color: AppColors.lightGray,
+                margin: const EdgeInsets.symmetric(horizontal: 12),
               ),
-            ),
-          ),
-          if (controller.phoneNumbers.length > 1)
-            IconButton(
-              icon: const Icon(
-                Icons.remove_circle,
-                color: Colors.red,
-                size: 20,
+              Expanded(
+                flex: 3,
+                child: TextFormField(
+                  controller: entry.numberController,
+                  keyboardType: TextInputType.phone,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(
+                      RegExp(r'[\d\s\-\+\(\)]'),
+                    ),
+                  ],
+                  decoration: const InputDecoration(
+                    hintText: 'Phone number',
+                    border: InputBorder.none,
+                    isDense: true,
+                  ),
+                  validator: (value) {
+                    // Only validate if number is provided
+                    if (value != null && value.trim().isNotEmpty) {
+                      final digits = value.replaceAll(RegExp(r'\D'), '');
+                      if (digits.length < 7) {
+                        return 'Too short';
+                      }
+                      if (digits.length > 15) {
+                        return 'Too long';
+                      }
+                    }
+                    return null;
+                  },
+                ),
               ),
-              onPressed: () => controller.removePhoneNumber(index),
-              constraints: const BoxConstraints(),
-              padding: EdgeInsets.zero,
-            ),
+              if (controller.phoneNumbers.length > 1)
+                IconButton(
+                  icon: const Icon(
+                    Icons.remove_circle,
+                    color: Colors.red,
+                    size: 20,
+                  ),
+                  onPressed: () => controller.removePhoneNumber(index),
+                  constraints: const BoxConstraints(),
+                  padding: EdgeInsets.zero,
+                ),
+            ],
+          ),
         ],
       ),
     );
@@ -390,16 +419,6 @@ class EntityFormPage extends GetView<EntityFormController> {
           icon: Icons.photo_library,
           label: 'Gallery',
           onTap: controller.pickImageFromGallery,
-        ),
-        _buildMediaButton(
-          icon: Icons.videocam,
-          label: 'Record',
-          onTap: controller.recordVideo,
-        ),
-        _buildMediaButton(
-          icon: Icons.video_library,
-          label: 'Video',
-          onTap: controller.pickVideo,
         ),
       ],
     );
@@ -537,20 +556,6 @@ class EntityFormPage extends GetView<EntityFormController> {
               ),
             ),
           ),
-        // Video badge
-        if (item.type == MediaType.video)
-          Positioned(
-            bottom: 4,
-            left: 4,
-            child: Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: Colors.black54,
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: const Icon(Icons.videocam, color: Colors.white, size: 16),
-            ),
-          ),
         // Remove button
         Positioned(
           top: 4,
@@ -585,23 +590,12 @@ class EntityFormPage extends GetView<EntityFormController> {
         ),
       );
     } else if (item.file != null) {
-      if (item.type == MediaType.image) {
-        return Image.file(
-          item.file!,
-          fit: BoxFit.cover,
-          width: double.infinity,
-          height: double.infinity,
-        );
-      } else {
-        return Container(
-          color: AppColors.lightGray,
-          child: const Icon(
-            Icons.videocam,
-            size: 32,
-            color: AppColors.mediumGray,
-          ),
-        );
-      }
+      return Image.file(
+        item.file!,
+        fit: BoxFit.cover,
+        width: double.infinity,
+        height: double.infinity,
+      );
     }
     return Container(color: AppColors.lightGray);
   }

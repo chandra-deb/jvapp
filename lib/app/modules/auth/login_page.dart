@@ -19,17 +19,7 @@ class LoginPage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const SizedBox(height: 20),
-                // Back button
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: IconButton(
-                    onPressed: () => Get.back(),
-                    icon: const Icon(Icons.arrow_back_ios),
-                    color: AppColors.darkGray,
-                  ),
-                ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 40),
 
                 // Logo/Brand section
                 _buildHeader(),

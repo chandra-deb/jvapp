@@ -74,8 +74,9 @@ class Helpers {
   }
 
   /// Validate phone number
+  /// Accepts phone numbers with 7-15 digits (covers local and international formats)
   static bool isValidPhoneNumber(String phone) {
     final digits = phone.replaceAll(RegExp(r'\D'), '');
-    return digits.length >= 10 && digits.length <= 15;
+    return digits.length >= 7 && digits.length <= 15;
   }
 }

@@ -1,5 +1,7 @@
 import 'package:get/get.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/services/connectivity_service.dart';
+import '../../core/services/optimistic_update_service.dart';
 import '../../data/models/category_model.dart';
 import '../../data/models/entity_model.dart';
 import '../../data/providers/local_storage_provider.dart';
@@ -8,6 +10,10 @@ import '../../routes/app_routes.dart';
 /// Controller for Category List Screen
 class CategoryListController extends GetxController {
   final LocalStorageProvider _localStorage = Get.find<LocalStorageProvider>();
+  final OptimisticUpdateService _optimisticService =
+      Get.find<OptimisticUpdateService>();
+  final ConnectivityService _connectivityService =
+      Get.find<ConnectivityService>();
   final SupabaseClient _supabase = Supabase.instance.client;
 
   // Category passed as argument
@@ -16,22 +22,20 @@ class CategoryListController extends GetxController {
 
   // Observable states
   final RxList<EntityModel> entities = <EntityModel>[].obs;
-  final RxBool isLoading = true.obs;
+  final RxBool isLoading = false.obs;
   final RxBool isRefreshing = false.obs;
   final RxString errorMessage = ''.obs;
   final RxBool hasError = false.obs;
+
+  // Connectivity state
+  RxBool get isOnline => _connectivityService.isOnline;
 
   // Sort options
   final RxString sortBy = 'name'.obs;
   final RxBool sortAscending = true.obs;
 
-  @override
-  void onInit() {
-    super.onInit();
-    _initCategory();
-  }
-
-  void _initCategory() {
+  // Constructor - initialize with cached data immediately
+  CategoryListController() {
     // Get category from arguments
     if (Get.arguments is CategoryModel) {
       category = Get.arguments as CategoryModel;
@@ -57,47 +61,88 @@ class CategoryListController extends GetxController {
         }
       }
     }
+
+    // Load cached entities immediately
+    if (categoryId.value.isNotEmpty) {
+      final cachedEntities = _optimisticService.getEntitiesByCategory(
+        categoryId.value,
+      );
+      if (cachedEntities.isNotEmpty) {
+        entities.assignAll(cachedEntities);
+      }
+    }
+  }
+
+  @override
+  void onInit() {
+    super.onInit();
+
+    // Start async loading (cached data is already set in constructor)
     _loadEntities();
+
+    // Listen to global entity changes for instant updates
+    ever(_optimisticService.entities, (_) => _updateEntitiesFromService());
+
+    // Auto-refresh when back online
+    _connectivityService.addOnlineCallback(_onBackOnline);
+  }
+
+  @override
+  void onClose() {
+    _connectivityService.removeOnlineCallback(_onBackOnline);
+    super.onClose();
+  }
+
+  /// Called when device comes back online
+  void _onBackOnline() {
+    if (!isRefreshing.value && !isLoading.value) {
+      refreshEntities();
+    }
+  }
+
+  /// Update entities from optimistic service when global data changes
+  void _updateEntitiesFromService() {
+    if (categoryId.value.isEmpty) return;
+    final categoryEntities = _optimisticService.getEntitiesByCategory(
+      categoryId.value,
+    );
+    if (categoryEntities.isNotEmpty || entities.isNotEmpty) {
+      entities.assignAll(categoryEntities);
+      _sortEntities();
+    }
   }
 
   /// Load entities for this category
   Future<void> _loadEntities() async {
     if (categoryId.value.isEmpty) return;
 
-    isLoading.value = true;
+    // Only show loading on very first load with no cached data
+    final hadCachedData = entities.isNotEmpty;
+    if (!hadCachedData) {
+      isLoading.value = true;
+    }
     hasError.value = false;
     errorMessage.value = '';
 
     try {
-      // Load from cache first
-      _loadFromCache();
-
       // Fetch from Supabase
       await _fetchEntities();
     } catch (e) {
+      // Only show error if we have no data to display
       if (entities.isEmpty) {
         hasError.value = true;
         errorMessage.value =
             'Failed to load places. Please check your connection.';
       }
+      // If we have cached data, fail silently and keep showing it
     } finally {
-      isLoading.value = false;
+      if (!hadCachedData) {
+        isLoading.value = false;
+      }
     }
   }
 
-  /// Load entities from cache
-  void _loadFromCache() {
-    final cachedEntities = _localStorage.getEntities();
-    final categoryEntities = cachedEntities
-        .where((e) => e.categoryId == categoryId.value)
-        .toList();
-    if (categoryEntities.isNotEmpty) {
-      entities.assignAll(categoryEntities);
-      _sortEntities();
-    }
-  }
-
-  /// Fetch entities from Supabase
+  /// Fetch entities from Supabase and sync to optimistic service
   Future<void> _fetchEntities() async {
     try {
       final response = await _supabase
@@ -115,8 +160,13 @@ class CategoryListController extends GetxController {
 
       entities.assignAll(fetchedEntities);
 
-      // Cache the entities
+      // Save to local storage first
       await _localStorage.saveEntities(fetchedEntities);
+
+      // Sync entities to optimistic service (for global cache) in parallel
+      await Future.wait(
+        fetchedEntities.map((entity) => _optimisticService.syncEntity(entity)),
+      );
     } catch (e) {
       rethrow;
     }

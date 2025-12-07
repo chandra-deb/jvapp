@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../widgets/cards/entity_card.dart';
+import '../../widgets/common/connectivity_indicator.dart';
 import '../../widgets/common/shimmer_loading.dart';
 import 'category_list_controller.dart';
 
@@ -14,35 +15,38 @@ class CategoryListPage extends GetView<CategoryListController> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.warmCream,
-      body: Obx(() {
-        // Show loading
-        if (controller.isLoading.value && controller.entities.isEmpty) {
-          return _buildLoadingView();
-        }
+      body: ConnectivityIndicator(
+        child: Obx(() {
+          // Show loading only when we have no cached data
+          if (controller.isLoading.value && controller.entities.isEmpty) {
+            return _buildLoadingView();
+          }
 
-        // Show error
-        if (controller.hasError.value && controller.entities.isEmpty) {
-          return _buildErrorView();
-        }
+          // Show error only when we have no cached data
+          if (controller.hasError.value && controller.entities.isEmpty) {
+            return _buildErrorView();
+          }
 
-        return CustomScrollView(
-          slivers: [
-            // App Bar
-            _buildSliverAppBar(),
+          // Show content
+          return CustomScrollView(
+            slivers: [
+              // App Bar
+              _buildSliverAppBar(),
 
-            // Sort bar
-            _buildSortBar(),
+              // Sort bar
+              _buildSortBar(),
 
-            // Entity list or empty state
-            controller.entities.isEmpty
-                ? _buildEmptyState()
-                : _buildEntityList(),
+              // Entity list or empty state
+              controller.entities.isEmpty
+                  ? _buildEmptyState()
+                  : _buildEntityList(),
 
-            // Bottom padding
-            const SliverPadding(padding: EdgeInsets.only(bottom: 24)),
-          ],
-        );
-      }),
+              // Bottom padding
+              const SliverPadding(padding: EdgeInsets.only(bottom: 24)),
+            ],
+          );
+        }),
+      ),
     );
   }
 
@@ -155,21 +159,49 @@ class CategoryListPage extends GetView<CategoryListController> {
   Widget _buildSortBar() {
     return SliverToBoxAdapter(
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         child: Row(
           children: [
-            Text(
-              'Sort by:',
-              style: AppTextStyles.bodyMedium.copyWith(
-                color: AppColors.mediumGray,
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: AppColors.mediumGray.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.sort_rounded,
+                    size: 16,
+                    color: AppColors.mediumGray,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Sort by',
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      color: AppColors.mediumGray,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(width: 12),
-            _buildSortChip('Name', 'name'),
-            const SizedBox(width: 8),
-            _buildSortChip('Rating', 'rating'),
-            const SizedBox(width: 8),
-            _buildSortChip('New', 'created_at'),
+            Expanded(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    _buildSortChip('Name', 'name'),
+                    const SizedBox(width: 8),
+                    _buildSortChip('Rating', 'rating'),
+                    const SizedBox(width: 8),
+                    _buildSortChip('New', 'created_at'),
+                  ],
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -181,14 +213,26 @@ class CategoryListPage extends GetView<CategoryListController> {
       final isSelected = controller.sortBy.value == value;
       return GestureDetector(
         onTap: () => controller.changeSortBy(value),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           decoration: BoxDecoration(
             color: isSelected ? AppColors.chineseRed : AppColors.pureWhite,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(24),
             border: Border.all(
               color: isSelected ? AppColors.chineseRed : AppColors.lightGray,
+              width: isSelected ? 0 : 1,
             ),
+            boxShadow: isSelected
+                ? [
+                    BoxShadow(
+                      color: AppColors.chineseRed.withOpacity(0.3),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ]
+                : null,
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -197,14 +241,15 @@ class CategoryListPage extends GetView<CategoryListController> {
                 label,
                 style: AppTextStyles.labelMedium.copyWith(
                   color: isSelected ? AppColors.pureWhite : AppColors.darkGray,
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                 ),
               ),
               if (isSelected) ...[
-                const SizedBox(width: 4),
+                const SizedBox(width: 6),
                 Icon(
                   controller.sortAscending.value
-                      ? Icons.arrow_upward
-                      : Icons.arrow_downward,
+                      ? Icons.arrow_upward_rounded
+                      : Icons.arrow_downward_rounded,
                   size: 14,
                   color: AppColors.pureWhite,
                 ),
@@ -240,28 +285,37 @@ class CategoryListPage extends GetView<CategoryListController> {
       hasScrollBody: false,
       child: Center(
         child: Padding(
-          padding: const EdgeInsets.all(32),
+          padding: const EdgeInsets.all(40),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                Icons.inbox_outlined,
-                size: 80,
-                color: AppColors.mediumGray.withValues(alpha: 0.5),
+              Container(
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: AppColors.mediumGray.withOpacity(0.08),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.inbox_rounded,
+                  size: 64,
+                  color: AppColors.mediumGray.withOpacity(0.5),
+                ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 28),
               Text(
                 'No Places Found',
                 style: AppTextStyles.headlineMedium.copyWith(
                   color: AppColors.darkGray,
+                  fontWeight: FontWeight.bold,
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               Text(
-                'There are no places in this category yet.',
+                'There are no places in this category yet.\nCheck back later!',
                 textAlign: TextAlign.center,
                 style: AppTextStyles.bodyMedium.copyWith(
                   color: AppColors.mediumGray,
+                  height: 1.5,
                 ),
               ),
             ],
@@ -281,44 +335,58 @@ class CategoryListPage extends GetView<CategoryListController> {
     return SafeArea(
       child: Center(
         child: Padding(
-          padding: const EdgeInsets.all(32),
+          padding: const EdgeInsets.all(40),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                Icons.cloud_off_rounded,
-                size: 80,
-                color: AppColors.mediumGray.withValues(alpha: 0.5),
+              Container(
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: AppColors.chineseRed.withOpacity(0.08),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.cloud_off_rounded,
+                  size: 64,
+                  color: AppColors.chineseRed.withOpacity(0.6),
+                ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 32),
               Text(
                 'Oops!',
                 style: AppTextStyles.headlineLarge.copyWith(
                   color: AppColors.chineseRed,
+                  fontWeight: FontWeight.bold,
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               Obx(
                 () => Text(
                   controller.errorMessage.value,
                   textAlign: TextAlign.center,
                   style: AppTextStyles.bodyMedium.copyWith(
                     color: AppColors.mediumGray,
+                    height: 1.5,
                   ),
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 32),
               ElevatedButton.icon(
                 onPressed: controller.retryLoading,
-                icon: const Icon(Icons.refresh),
+                icon: const Icon(Icons.refresh_rounded),
                 label: const Text('Try Again'),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.chineseRed,
-                  foregroundColor: AppColors.warmCream,
+                  foregroundColor: AppColors.pureWhite,
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 12,
+                    horizontal: 32,
+                    vertical: 16,
                   ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(30),
+                  ),
+                  elevation: 4,
+                  shadowColor: AppColors.chineseRed.withOpacity(0.4),
                 ),
               ),
             ],

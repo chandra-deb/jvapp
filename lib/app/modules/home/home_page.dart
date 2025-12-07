@@ -4,6 +4,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../data/models/entity_model.dart';
+import '../../widgets/common/connectivity_indicator.dart';
 import '../../widgets/common/shimmer_loading.dart';
 import '../../widgets/cards/category_card.dart';
 import 'home_controller.dart';
@@ -15,42 +16,51 @@ class HomePage extends GetView<HomeController> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.warmCream,
-      body: SafeArea(
+      body: ConnectivityIndicator(
         child: Obx(() {
-          if (controller.isLoading.value && controller.categories.isEmpty) {
-            return const _LoadingView();
-          }
+          Widget content;
 
-          if (controller.hasError.value && controller.categories.isEmpty) {
-            return _ErrorView(
+          if (controller.isLoading.value && controller.categories.isEmpty) {
+            content = const _LoadingView(key: ValueKey('loading'));
+          } else if (controller.hasError.value &&
+              controller.categories.isEmpty) {
+            content = _ErrorView(
+              key: const ValueKey('error'),
               message: controller.errorMessage.value,
               onRetry: controller.retryLoading,
             );
+          } else {
+            content = RefreshIndicator(
+              key: const ValueKey('content'),
+              onRefresh: controller.refreshData,
+              color: AppColors.chineseRed,
+              child: CustomScrollView(
+                slivers: [
+                  // Custom App Bar
+                  _buildSliverAppBar(),
+
+                  // Featured Places Section
+                  if (controller.featuredEntities.isNotEmpty) ...[
+                    _buildSectionHeader('Featured Places', '精选地点'),
+                    _buildFeaturedPlaces(),
+                  ],
+
+                  // Categories Section
+                  _buildSectionHeader('Categories', '分类'),
+                  _buildCategoryGrid(),
+
+                  // Bottom padding
+                  const SliverPadding(padding: EdgeInsets.only(bottom: 24)),
+                ],
+              ),
+            );
           }
 
-          return RefreshIndicator(
-            onRefresh: controller.refreshData,
-            color: AppColors.chineseRed,
-            child: CustomScrollView(
-              slivers: [
-                // Custom App Bar
-                _buildSliverAppBar(),
-
-                // Featured Places Section
-                if (controller.featuredEntities.isNotEmpty) ...[
-                  _buildSectionHeader('Featured Places', '精选地点'),
-                  _buildFeaturedPlaces(),
-                ],
-
-                // Categories Section
-                _buildSectionHeader('Categories', '分类'),
-                _buildCategoryGrid(),
-
-                // Bottom padding
-                const SliverPadding(padding: EdgeInsets.only(bottom: 24)),
-              ],
-            ),
+          return AnimatedSwitcher(
+            duration: const Duration(milliseconds: 300),
+            switchInCurve: Curves.easeOut,
+            switchOutCurve: Curves.easeIn,
+            child: content,
           );
         }),
       ),
@@ -60,19 +70,27 @@ class HomePage extends GetView<HomeController> {
   /// Build custom sliver app bar
   Widget _buildSliverAppBar() {
     return SliverAppBar(
-      expandedHeight: 120,
+      expandedHeight: 140,
       floating: true,
       pinned: true,
+      elevation: 0,
       backgroundColor: AppColors.chineseRed,
       flexibleSpace: FlexibleSpaceBar(
         titlePadding: const EdgeInsets.only(left: 16, bottom: 16),
         title: Row(
           children: [
             Container(
-              padding: const EdgeInsets.all(6),
+              padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
                 color: AppColors.warmCream,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(12),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.15),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
               ),
               child: const Icon(
                 Icons.temple_buddhist,
@@ -80,7 +98,7 @@ class HomePage extends GetView<HomeController> {
                 size: 20,
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 12),
             const Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -88,31 +106,68 @@ class HomePage extends GetView<HomeController> {
                 Text(
                   '村庄探索',
                   style: TextStyle(
-                    fontSize: 14,
+                    fontSize: 15,
                     fontWeight: FontWeight.bold,
                     color: AppColors.imperialGold,
+                    letterSpacing: 1.2,
                   ),
                 ),
                 Text(
                   'Village Explorer',
-                  style: TextStyle(fontSize: 10, color: AppColors.warmCream),
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: AppColors.warmCream,
+                    letterSpacing: 0.5,
+                  ),
                 ),
               ],
             ),
           ],
         ),
-        background: Container(
-          decoration: const BoxDecoration(gradient: AppColors.primaryGradient),
+        background: Stack(
+          fit: StackFit.expand,
+          children: [
+            Container(
+              decoration: const BoxDecoration(
+                gradient: AppColors.primaryGradient,
+              ),
+            ),
+            // Decorative circles for visual interest
+            Positioned(
+              right: -40,
+              top: -40,
+              child: Container(
+                width: 150,
+                height: 150,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColors.pureWhite.withOpacity(0.08),
+                ),
+              ),
+            ),
+            Positioned(
+              left: -20,
+              bottom: -60,
+              child: Container(
+                width: 120,
+                height: 120,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColors.imperialGold.withOpacity(0.1),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
       actions: [
-        IconButton(
-          icon: const Icon(Icons.search, color: AppColors.warmCream),
+        _buildAppBarAction(
+          icon: Icons.search_rounded,
           onPressed: controller.goToSearch,
           tooltip: 'Search',
         ),
-        IconButton(
-          icon: const Icon(Icons.person_outline, color: AppColors.warmCream),
+        _buildAppBarAction(
+          icon: Icons.person_outline_rounded,
           onPressed: controller.goToProfile,
           tooltip: 'Profile',
         ),
@@ -121,44 +176,108 @@ class HomePage extends GetView<HomeController> {
     );
   }
 
+  Widget _buildAppBarAction({
+    required IconData icon,
+    required VoidCallback onPressed,
+    required String tooltip,
+  }) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 4),
+      decoration: BoxDecoration(
+        color: AppColors.pureWhite.withOpacity(0.15),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: IconButton(
+        icon: Icon(icon, color: AppColors.warmCream, size: 22),
+        onPressed: onPressed,
+        tooltip: tooltip,
+        splashRadius: 24,
+      ),
+    );
+  }
+
   /// Build section header
   Widget _buildSectionHeader(String title, String chineseTitle) {
     return SliverToBoxAdapter(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 24, 16, 12),
+        padding: const EdgeInsets.fromLTRB(20, 28, 20, 16),
         child: Row(
           children: [
             Container(
               width: 4,
-              height: 24,
+              height: 32,
               decoration: BoxDecoration(
-                color: AppColors.chineseRed,
+                gradient: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [AppColors.chineseRed, AppColors.chineseRedLight],
+                ),
                 borderRadius: BorderRadius.circular(2),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.chineseRed.withOpacity(0.3),
+                    blurRadius: 4,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 14),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: AppTextStyles.headlineMedium),
+                Text(
+                  title,
+                  style: AppTextStyles.headlineMedium.copyWith(
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.3,
+                  ),
+                ),
+                const SizedBox(height: 2),
                 Text(
                   chineseTitle,
                   style: AppTextStyles.bodySmall.copyWith(
                     color: AppColors.mediumGray,
+                    letterSpacing: 2,
                   ),
                 ),
               ],
             ),
             const Spacer(),
             if (title == 'Featured Places')
-              TextButton(
-                onPressed: () {
-                  // TODO: Navigate to all featured
-                },
-                child: Text(
-                  'See All',
-                  style: AppTextStyles.labelMedium.copyWith(
-                    color: AppColors.chineseRed,
+              Container(
+                decoration: BoxDecoration(
+                  color: AppColors.chineseRed.withOpacity(0.08),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: TextButton(
+                  onPressed: () => controller.goToSearch(showAll: true),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'See All',
+                        style: AppTextStyles.labelMedium.copyWith(
+                          color: AppColors.chineseRed,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      const Icon(
+                        Icons.arrow_forward_ios_rounded,
+                        size: 12,
+                        color: AppColors.chineseRed,
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -172,23 +291,35 @@ class HomePage extends GetView<HomeController> {
   Widget _buildFeaturedPlaces() {
     return SliverToBoxAdapter(
       child: SizedBox(
-        height: 220,
+        height: 240,
         child: Obx(
           () => ListView.builder(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            physics: const BouncingScrollPhysics(),
             itemCount: controller.featuredEntities.length,
             itemBuilder: (context, index) {
               final entity = controller.featuredEntities[index];
-              return Padding(
-                padding: EdgeInsets.only(
-                  right: index < controller.featuredEntities.length - 1
-                      ? 16
-                      : 0,
-                ),
-                child: FeaturedEntityCard(
-                  entity: entity,
-                  onTap: () => controller.goToEntityDetail(entity),
+              return TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0.0, end: 1.0),
+                duration: Duration(milliseconds: 400 + (index * 100)),
+                curve: Curves.easeOutCubic,
+                builder: (context, value, child) {
+                  return Transform.translate(
+                    offset: Offset(0, 20 * (1 - value)),
+                    child: Opacity(opacity: value, child: child),
+                  );
+                },
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    right: index < controller.featuredEntities.length - 1
+                        ? 16
+                        : 0,
+                  ),
+                  child: FeaturedEntityCard(
+                    entity: entity,
+                    onTap: () => controller.goToEntityDetail(entity),
+                  ),
                 ),
               );
             },
@@ -201,20 +332,31 @@ class HomePage extends GetView<HomeController> {
   /// Build category grid (2 columns)
   Widget _buildCategoryGrid() {
     return SliverPadding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 20),
       sliver: Obx(
         () => SliverGrid(
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 2,
             mainAxisSpacing: 16,
             crossAxisSpacing: 16,
-            childAspectRatio: 1.2,
+            childAspectRatio: 1.15,
           ),
           delegate: SliverChildBuilderDelegate((context, index) {
             final category = controller.categories[index];
-            return CategoryCard(
-              category: category,
-              onTap: () => controller.goToCategory(category),
+            return TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0.0, end: 1.0),
+              duration: Duration(milliseconds: 400 + (index * 80)),
+              curve: Curves.easeOutCubic,
+              builder: (context, value, child) {
+                return Transform.scale(
+                  scale: 0.8 + (0.2 * value),
+                  child: Opacity(opacity: value, child: child),
+                );
+              },
+              child: CategoryCard(
+                category: category,
+                onTap: () => controller.goToCategory(category),
+              ),
             );
           }, childCount: controller.categories.length),
         ),
@@ -225,7 +367,7 @@ class HomePage extends GetView<HomeController> {
 
 /// Loading view with shimmer effect
 class _LoadingView extends StatelessWidget {
-  const _LoadingView();
+  const _LoadingView({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -238,48 +380,62 @@ class _ErrorView extends StatelessWidget {
   final String message;
   final VoidCallback onRetry;
 
-  const _ErrorView({required this.message, required this.onRetry});
+  const _ErrorView({super.key, required this.message, required this.onRetry});
 
   @override
   Widget build(BuildContext context) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(32),
+        padding: const EdgeInsets.all(40),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              Icons.cloud_off_rounded,
-              size: 80,
-              color: AppColors.mediumGray.withValues(alpha: 0.5),
+            Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: AppColors.chineseRed.withOpacity(0.08),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.cloud_off_rounded,
+                size: 64,
+                color: AppColors.chineseRed.withOpacity(0.6),
+              ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 32),
             Text(
               'Oops!',
               style: AppTextStyles.headlineLarge.copyWith(
                 color: AppColors.chineseRed,
+                fontWeight: FontWeight.bold,
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             Text(
               message,
               textAlign: TextAlign.center,
               style: AppTextStyles.bodyMedium.copyWith(
                 color: AppColors.mediumGray,
+                height: 1.5,
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 32),
             ElevatedButton.icon(
               onPressed: onRetry,
-              icon: const Icon(Icons.refresh),
+              icon: const Icon(Icons.refresh_rounded),
               label: const Text('Try Again'),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.chineseRed,
-                foregroundColor: AppColors.warmCream,
+                foregroundColor: AppColors.pureWhite,
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: 12,
+                  horizontal: 32,
+                  vertical: 16,
                 ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(30),
+                ),
+                elevation: 4,
+                shadowColor: AppColors.chineseRed.withOpacity(0.4),
               ),
             ),
           ],
@@ -290,7 +446,7 @@ class _ErrorView extends StatelessWidget {
 }
 
 /// Featured entity card widget for horizontal scroll
-class FeaturedEntityCard extends StatelessWidget {
+class FeaturedEntityCard extends StatefulWidget {
   final EntityModel entity;
   final VoidCallback onTap;
 
@@ -301,144 +457,233 @@ class FeaturedEntityCard extends StatelessWidget {
   });
 
   @override
+  State<FeaturedEntityCard> createState() => _FeaturedEntityCardState();
+}
+
+class _FeaturedEntityCardState extends State<FeaturedEntityCard> {
+  bool _isPressed = false;
+
+  @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 280,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.1),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              // Image
-              entity.primaryImageUrl != null
-                  ? CachedNetworkImage(
-                      imageUrl: entity.primaryImageUrl!,
-                      fit: BoxFit.cover,
-                      placeholder: (context, url) => Container(
-                        color: AppColors.lightGray,
-                        child: const Center(
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: AppColors.chineseRed,
+      onTap: widget.onTap,
+      onTapDown: (_) => setState(() => _isPressed = true),
+      onTapUp: (_) => setState(() => _isPressed = false),
+      onTapCancel: () => setState(() => _isPressed = false),
+      child: AnimatedScale(
+        scale: _isPressed ? 0.96 : 1.0,
+        duration: const Duration(milliseconds: 150),
+        curve: Curves.easeOut,
+        child: Container(
+          width: 300,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.12),
+                blurRadius: 16,
+                offset: const Offset(0, 8),
+                spreadRadius: 0,
+              ),
+              BoxShadow(
+                color: Colors.black.withOpacity(0.04),
+                blurRadius: 6,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                // Image
+                widget.entity.primaryImageUrl != null
+                    ? CachedNetworkImage(
+                        imageUrl: widget.entity.primaryImageUrl!,
+                        fit: BoxFit.cover,
+                        placeholder: (context, url) =>
+                            Container(color: AppColors.lightGray),
+                        errorWidget: (context, url, error) => Container(
+                          color: AppColors.lightGray,
+                          child: const Icon(
+                            Icons.image_not_supported_rounded,
+                            color: AppColors.mediumGray,
+                            size: 40,
                           ),
                         ),
-                      ),
-                      errorWidget: (context, url, error) => Container(
+                      )
+                    : Container(
                         color: AppColors.lightGray,
                         child: const Icon(
-                          Icons.image_not_supported,
+                          Icons.place_rounded,
+                          size: 48,
                           color: AppColors.mediumGray,
                         ),
                       ),
-                    )
-                  : Container(
-                      color: AppColors.lightGray,
-                      child: const Icon(
-                        Icons.place,
-                        size: 48,
-                        color: AppColors.mediumGray,
-                      ),
-                    ),
 
-              // Gradient overlay
-              Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.transparent,
-                      Colors.black.withValues(alpha: 0.7),
-                    ],
-                    stops: const [0.5, 1.0],
+                // Gradient overlay
+                Container(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.transparent,
+                        Colors.transparent,
+                        Colors.black.withOpacity(0.3),
+                        Colors.black.withOpacity(0.85),
+                      ],
+                      stops: const [0.0, 0.35, 0.6, 1.0],
+                    ),
                   ),
                 ),
-              ),
 
-              // Content
-              Positioned(
-                left: 16,
-                right: 16,
-                bottom: 16,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      entity.name,
-                      style: AppTextStyles.titleLarge.copyWith(
-                        color: AppColors.pureWhite,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                // Featured badge
+                Positioned(
+                  top: 12,
+                  left: 12,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
                     ),
-                    if (entity.address != null) ...[
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.location_on,
-                            size: 14,
-                            color: AppColors.imperialGold,
+                    decoration: BoxDecoration(
+                      color: AppColors.imperialGold,
+                      borderRadius: BorderRadius.circular(20),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.imperialGold.withOpacity(0.4),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.star_rounded,
+                          size: 14,
+                          color: AppColors.inkBlack,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Featured',
+                          style: AppTextStyles.labelSmall.copyWith(
+                            color: AppColors.inkBlack,
+                            fontWeight: FontWeight.bold,
                           ),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Text(
-                              entity.address!,
-                              style: AppTextStyles.bodySmall.copyWith(
-                                color: AppColors.warmCream,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                // Content
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  bottom: 16,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.entity.name,
+                        style: AppTextStyles.titleLarge.copyWith(
+                          color: AppColors.pureWhite,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 18,
+                          shadows: [
+                            Shadow(
+                              color: Colors.black.withOpacity(0.5),
+                              offset: const Offset(0, 1),
+                              blurRadius: 4,
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                    ],
-                    if (entity.averageRating != null) ...[
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.star,
-                            size: 16,
-                            color: AppColors.imperialGold,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            entity.averageRating!.toStringAsFixed(1),
-                            style: AppTextStyles.labelMedium.copyWith(
-                              color: AppColors.imperialGold,
+                      if (widget.entity.address != null) ...[
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(4),
+                              decoration: BoxDecoration(
+                                color: AppColors.pureWhite.withOpacity(0.2),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: const Icon(
+                                Icons.location_on_rounded,
+                                size: 12,
+                                color: AppColors.pureWhite,
+                              ),
                             ),
-                          ),
-                          if (entity.reviewCount != null) ...[
-                            const SizedBox(width: 4),
-                            Text(
-                              '(${entity.reviewCount})',
-                              style: AppTextStyles.bodySmall.copyWith(
-                                color: AppColors.warmCream,
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                widget.entity.address!,
+                                style: AppTextStyles.bodySmall.copyWith(
+                                  color: AppColors.warmCream.withOpacity(0.9),
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
                           ],
-                        ],
-                      ),
+                        ),
+                      ],
+                      if (widget.entity.averageRating != null) ...[
+                        const SizedBox(height: 10),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.pureWhite.withOpacity(0.15),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: AppColors.pureWhite.withOpacity(0.2),
+                              width: 1,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.star_rounded,
+                                size: 16,
+                                color: AppColors.imperialGold,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                widget.entity.averageRating!.toStringAsFixed(1),
+                                style: AppTextStyles.labelMedium.copyWith(
+                                  color: AppColors.pureWhite,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              if (widget.entity.reviewCount != null) ...[
+                                const SizedBox(width: 4),
+                                Text(
+                                  '(${widget.entity.reviewCount})',
+                                  style: AppTextStyles.bodySmall.copyWith(
+                                    color: AppColors.warmCream.withOpacity(0.8),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

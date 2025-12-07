@@ -1,27 +1,62 @@
 import 'package:get/get.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/services/connectivity_service.dart';
+import '../../core/services/optimistic_update_service.dart';
 import '../../data/models/category_model.dart';
 import '../../data/models/entity_model.dart';
-import '../../data/providers/local_storage_provider.dart';
 import '../../routes/app_routes.dart';
 
 /// Controller for Home Screen
 class HomeController extends GetxController {
-  final LocalStorageProvider _localStorage = Get.find<LocalStorageProvider>();
+  final OptimisticUpdateService _optimisticService =
+      Get.find<OptimisticUpdateService>();
+  final ConnectivityService _connectivityService =
+      Get.find<ConnectivityService>();
   final SupabaseClient _supabase = Supabase.instance.client;
 
-  // Observable states
-  final RxList<CategoryModel> categories = <CategoryModel>[].obs;
+  // Observable states - bind to optimistic service for instant updates
+  RxList<CategoryModel> get categories => _optimisticService.categories;
   final RxList<EntityModel> featuredEntities = <EntityModel>[].obs;
   final RxBool isLoading = true.obs;
   final RxBool isRefreshing = false.obs;
   final RxString errorMessage = ''.obs;
   final RxBool hasError = false.obs;
 
+  // Connectivity state
+  RxBool get isOnline => _connectivityService.isOnline;
+  bool get isOfflineMode => !_connectivityService.isOnline.value;
+
   @override
   void onInit() {
     super.onInit();
     _loadData();
+
+    // Listen to global entity changes for featured list
+    ever(_optimisticService.entities, (_) => _updateFeaturedEntities());
+
+    // Listen for connectivity changes to refresh data when back online
+    _connectivityService.addOnlineCallback(_onBackOnline);
+  }
+
+  @override
+  void onClose() {
+    _connectivityService.removeOnlineCallback(_onBackOnline);
+    super.onClose();
+  }
+
+  /// Called when device comes back online
+  void _onBackOnline() {
+    // Refresh data when connection is restored
+    if (!isRefreshing.value && !isLoading.value) {
+      refreshData();
+    }
+  }
+
+  /// Update featured entities from global list
+  void _updateFeaturedEntities() {
+    featuredEntities.assignAll(
+      _optimisticService.getFeaturedEntities(limit: 10),
+    );
   }
 
   /// Load all data (categories and featured entities)
@@ -31,10 +66,10 @@ class HomeController extends GetxController {
     errorMessage.value = '';
 
     try {
-      // Try to load from cache first
+      // Show cached data immediately (optimistic)
       _loadFromCache();
 
-      // Then fetch from Supabase
+      // Then fetch from Supabase in background
       await Future.wait([_fetchCategories(), _fetchFeaturedEntities()]);
     } catch (e) {
       // If network fails but we have cached data, show that
@@ -48,18 +83,11 @@ class HomeController extends GetxController {
     }
   }
 
-  /// Load data from local cache
+  /// Load data from local cache (instant display)
   void _loadFromCache() {
-    final cachedCategories = _localStorage.getCategories();
-    if (cachedCategories.isNotEmpty) {
-      categories.assignAll(cachedCategories);
-    }
-
-    final cachedEntities = _localStorage.getEntities();
-    if (cachedEntities.isNotEmpty) {
-      // Get featured (first 10) entities
-      featuredEntities.assignAll(cachedEntities.take(10).toList());
-    }
+    // Categories are now managed by optimistic service
+    // Just update featured entities from cache
+    _updateFeaturedEntities();
   }
 
   /// Fetch categories from Supabase
@@ -74,10 +102,8 @@ class HomeController extends GetxController {
           .map((json) => CategoryModel.fromJson(json))
           .toList();
 
-      categories.assignAll(fetchedCategories);
-
-      // Cache the data
-      await _localStorage.saveCategories(fetchedCategories);
+      // Sync to optimistic service (updates all listeners)
+      await _optimisticService.syncCategories(fetchedCategories);
     } catch (e) {
       // Error will be handled by caller
       rethrow;
@@ -100,10 +126,9 @@ class HomeController extends GetxController {
           .map((json) => EntityModel.fromJson(json))
           .toList();
 
-      featuredEntities.assignAll(fetchedEntities);
-
-      // Cache the data
-      await _localStorage.saveEntities(fetchedEntities);
+      // Sync to optimistic service (updates all listeners)
+      await _optimisticService.syncEntities(fetchedEntities);
+      _updateFeaturedEntities();
     } catch (e) {
       // Error will be handled by caller
       rethrow;
@@ -144,8 +169,8 @@ class HomeController extends GetxController {
   }
 
   /// Navigate to search screen
-  void goToSearch() {
-    Get.toNamed(AppRoutes.search);
+  void goToSearch({bool showAll = false}) {
+    Get.toNamed(AppRoutes.search, arguments: {'showAll': showAll});
   }
 
   /// Navigate to profile screen
