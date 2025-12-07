@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -177,22 +178,7 @@ class _FullscreenImageViewerState extends State<FullscreenImageViewer>
                       minScale: 1.0,
                       maxScale: 4.0,
                       child: Center(
-                        child: CachedNetworkImage(
-                          imageUrl: widget.imageUrls[index],
-                          fit: BoxFit.contain,
-                          placeholder: (context, url) => const Center(
-                            child: CircularProgressIndicator(
-                              color: AppColors.pureWhite,
-                            ),
-                          ),
-                          errorWidget: (context, url, error) => const Center(
-                            child: Icon(
-                              Icons.broken_image,
-                              color: AppColors.pureWhite,
-                              size: 64,
-                            ),
-                          ),
-                        ),
+                        child: _buildImage(widget.imageUrls[index]),
                       ),
                     );
                   },
@@ -332,5 +318,28 @@ class _FullscreenImageViewerState extends State<FullscreenImageViewer>
         child: Icon(icon, color: AppColors.pureWhite, size: 24),
       ),
     );
+  }
+
+  Widget _buildImage(String path) {
+    if (path.startsWith('http')) {
+      return CachedNetworkImage(
+        imageUrl: path,
+        fit: BoxFit.contain,
+        placeholder: (context, url) => const Center(
+          child: CircularProgressIndicator(color: AppColors.pureWhite),
+        ),
+        errorWidget: (context, url, error) => const Center(
+          child: Icon(Icons.broken_image, color: AppColors.pureWhite, size: 64),
+        ),
+      );
+    } else {
+      return Image.file(
+        File(path),
+        fit: BoxFit.contain,
+        errorBuilder: (context, error, stackTrace) => const Center(
+          child: Icon(Icons.broken_image, color: AppColors.pureWhite, size: 64),
+        ),
+      );
+    }
   }
 }

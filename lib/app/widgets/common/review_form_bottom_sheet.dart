@@ -1,7 +1,11 @@
+import 'dart:io';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/utils/media_helper.dart';
+import '../../data/models/local/media_item.dart';
 import '../../data/models/review_model.dart';
 import '../common/star_rating.dart';
 
@@ -17,7 +21,13 @@ class ReviewFormBottomSheet extends StatefulWidget {
   final ReviewModel? existingReview;
 
   /// Callback when review is submitted
-  final Future<void> Function(int rating, String? comment) onSubmit;
+  final Future<void> Function(
+    int rating,
+    String? comment,
+    List<File> newImages,
+    List<String> keptImageUrls,
+  )
+  onSubmit;
 
   /// Callback when review is deleted
   final Future<void> Function()? onDelete;
@@ -37,7 +47,13 @@ class ReviewFormBottomSheet extends StatefulWidget {
     required String entityId,
     required String entityName,
     ReviewModel? existingReview,
-    required Future<void> Function(int rating, String? comment) onSubmit,
+    required Future<void> Function(
+      int rating,
+      String? comment,
+      List<File> newImages,
+      List<String> keptImageUrls,
+    )
+    onSubmit,
     Future<void> Function()? onDelete,
   }) {
     return showModalBottomSheet(
@@ -61,6 +77,7 @@ class ReviewFormBottomSheet extends StatefulWidget {
 class _ReviewFormBottomSheetState extends State<ReviewFormBottomSheet> {
   late int _rating;
   late TextEditingController _commentController;
+  final List<MediaItem> _selectedImages = [];
   bool _isSubmitting = false;
   bool _isDeleting = false;
 
@@ -73,6 +90,38 @@ class _ReviewFormBottomSheetState extends State<ReviewFormBottomSheet> {
     _commentController = TextEditingController(
       text: widget.existingReview?.comment ?? '',
     );
+
+    if (widget.existingReview?.mediaUrls != null) {
+      _selectedImages.addAll(
+        widget.existingReview!.mediaUrls!.map(
+          (url) => MediaItem(url: url, type: MediaType.image, isExisting: true),
+        ),
+      );
+    }
+  }
+
+  Future<void> _pickImageFromCamera() async {
+    final item = await MediaHelper.pickImageFromCamera();
+    if (item != null) {
+      setState(() {
+        _selectedImages.add(item);
+      });
+    }
+  }
+
+  Future<void> _pickImageFromGallery() async {
+    final items = await MediaHelper.pickImagesFromGallery();
+    if (items.isNotEmpty) {
+      setState(() {
+        _selectedImages.addAll(items);
+      });
+    }
+  }
+
+  void _removeImage(int index) {
+    setState(() {
+      _selectedImages.removeAt(index);
+    });
   }
 
   @override
@@ -99,7 +148,18 @@ class _ReviewFormBottomSheetState extends State<ReviewFormBottomSheet> {
       final comment = _commentController.text.trim().isEmpty
           ? null
           : _commentController.text.trim();
-      await widget.onSubmit(_rating, comment);
+
+      final newImages = _selectedImages
+          .where((i) => !i.isExisting && i.file != null)
+          .map((i) => i.file!)
+          .toList();
+
+      final keptImageUrls = _selectedImages
+          .where((i) => i.isExisting && i.url != null)
+          .map((i) => i.url!)
+          .toList();
+
+      await widget.onSubmit(_rating, comment, newImages, keptImageUrls);
       if (mounted) Navigator.of(context).pop();
       Get.snackbar(
         'Success',
@@ -272,32 +332,131 @@ class _ReviewFormBottomSheetState extends State<ReviewFormBottomSheet> {
                 enabled: !_isSubmitting,
                 decoration: InputDecoration(
                   hintText: 'Share your experience...',
-                  hintStyle: AppTextStyles.bodyMedium.copyWith(
-                    color: AppColors.mediumGray,
-                  ),
-                  filled: true,
-                  fillColor: AppColors.warmCream,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none,
+                    borderSide: const BorderSide(color: AppColors.lightGray),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(
-                      color: AppColors.lightGray.withValues(alpha: 0.5),
-                    ),
+                    borderSide: const BorderSide(color: AppColors.lightGray),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(
-                      color: AppColors.chineseRed,
-                      width: 2,
-                    ),
+                    borderSide: const BorderSide(color: AppColors.chineseRed),
                   ),
-                  contentPadding: const EdgeInsets.all(16),
+                  filled: true,
+                  fillColor: AppColors.lightGray.withValues(alpha: 0.3),
                 ),
               ),
               const SizedBox(height: 24),
+
+              // Photos section
+              Text(
+                'Add Photos',
+                style: AppTextStyles.titleMedium.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // Image list
+              if (_selectedImages.isNotEmpty)
+                Container(
+                  height: 100,
+                  margin: const EdgeInsets.only(bottom: 16),
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: _selectedImages.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 12),
+                    itemBuilder: (context, index) {
+                      final image = _selectedImages[index];
+                      return Stack(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: image.isExisting
+                                ? CachedNetworkImage(
+                                    imageUrl: image.url!,
+                                    width: 100,
+                                    height: 100,
+                                    fit: BoxFit.cover,
+                                    placeholder: (context, url) => Container(
+                                      color: Colors.grey[200],
+                                      child: const Center(
+                                        child: CircularProgressIndicator(),
+                                      ),
+                                    ),
+                                    errorWidget: (context, url, error) =>
+                                        Container(
+                                          color: Colors.grey[200],
+                                          child: const Icon(Icons.error),
+                                        ),
+                                  )
+                                : Image.file(
+                                    image.file!,
+                                    width: 100,
+                                    height: 100,
+                                    fit: BoxFit.cover,
+                                  ),
+                          ),
+                          Positioned(
+                            top: 4,
+                            right: 4,
+                            child: GestureDetector(
+                              onTap: () => _removeImage(index),
+                              child: Container(
+                                padding: const EdgeInsets.all(4),
+                                decoration: const BoxDecoration(
+                                  color: Colors.black54,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  Icons.close,
+                                  size: 16,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+
+              // Add photo buttons
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _isSubmitting ? null : _pickImageFromCamera,
+                      icon: const Icon(Icons.camera_alt),
+                      label: const Text('Camera'),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _isSubmitting ? null : _pickImageFromGallery,
+                      icon: const Icon(Icons.photo_library),
+                      label: const Text('Gallery'),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 32),
 
               // Submit button
               ElevatedButton(

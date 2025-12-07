@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'entity_form_controller.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../widgets/opening_hours/opening_hours_widget.dart';
+import '../../../data/models/local/media_item.dart';
 
 /// Entity Form Page (Add/Edit)
 class EntityFormPage extends GetView<EntityFormController> {

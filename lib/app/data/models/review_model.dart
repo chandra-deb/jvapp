@@ -33,6 +33,9 @@ class ReviewModel extends HiveObject {
   @HiveField(8)
   final String? userAvatarUrl;
 
+  @HiveField(9)
+  final List<String>? mediaUrls;
+
   ReviewModel({
     required this.id,
     required this.entityId,
@@ -43,12 +46,17 @@ class ReviewModel extends HiveObject {
     required this.updatedAt,
     this.userName,
     this.userAvatarUrl,
+    this.mediaUrls,
   });
 
   /// Create from JSON (Supabase response)
   factory ReviewModel.fromJson(Map<String, dynamic> json) {
     // Handle joined profile data
     final profile = json['profiles'] as Map<String, dynamic>?;
+
+    // Handle joined media data
+    final mediaList = json['review_media'] as List<dynamic>?;
+    final urls = mediaList?.map((m) => m['media_url'] as String).toList();
 
     return ReviewModel(
       id: json['id'] as String,
@@ -60,6 +68,7 @@ class ReviewModel extends HiveObject {
       updatedAt: DateTime.parse(json['updated_at'] as String),
       userName: profile?['full_name'] as String?,
       userAvatarUrl: profile?['avatar_url'] as String?,
+      mediaUrls: urls,
     );
   }
 
@@ -97,6 +106,7 @@ class ReviewModel extends HiveObject {
     DateTime? updatedAt,
     String? userName,
     String? userAvatarUrl,
+    List<String>? mediaUrls,
   }) {
     return ReviewModel(
       id: id ?? this.id,
@@ -108,6 +118,7 @@ class ReviewModel extends HiveObject {
       updatedAt: updatedAt ?? this.updatedAt,
       userName: userName ?? this.userName,
       userAvatarUrl: userAvatarUrl ?? this.userAvatarUrl,
+      mediaUrls: mediaUrls ?? this.mediaUrls,
     );
   }
 

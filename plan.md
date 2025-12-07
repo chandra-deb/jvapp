@@ -271,6 +271,15 @@ CREATE TABLE reviews (
   updated_at TIMESTAMPTZ DEFAULT NOW(),
   UNIQUE(entity_id, user_id)
 );
+
+create table public.review_media (
+  id uuid not null default gen_random_uuid (),
+  review_id uuid not null references public.reviews (id) on delete cascade,
+  media_url text not null,
+  media_type text not null default 'image'::text,
+  uploaded_by uuid references auth.users(id), -- Explicitly tracks the uploader
+  created_at timestamp with time zone not null default now()
+)
 ```
 
 ---

@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -287,7 +288,12 @@ class EntityDetailController extends GetxController {
   }
 
   /// Submit a review (create or update) with optimistic update
-  Future<void> _submitReview(int rating, String? comment) async {
+  Future<void> _submitReview(
+    int rating,
+    String? comment,
+    List<File> newImages,
+    List<String> keptImageUrls,
+  ) async {
     isSubmittingReview.value = true;
 
     try {
@@ -303,6 +309,7 @@ class EntityDetailController extends GetxController {
           updatedAt: DateTime.now(),
           userName: userReview.value!.userName,
           userAvatarUrl: userReview.value!.userAvatarUrl,
+          mediaUrls: [...keptImageUrls, ...newImages.map((f) => f.path)],
         );
 
         // Use optimistic service
@@ -313,6 +320,8 @@ class EntityDetailController extends GetxController {
             reviewId: userReview.value!.id,
             rating: rating,
             comment: comment,
+            images: newImages,
+            keptImageUrls: keptImageUrls,
           ),
         );
 
@@ -332,6 +341,7 @@ class EntityDetailController extends GetxController {
           updatedAt: DateTime.now(),
           userName: currentUser?.userMetadata?['full_name'] ?? 'Me',
           userAvatarUrl: currentUser?.userMetadata?['avatar_url'],
+          mediaUrls: newImages.map((f) => f.path).toList(),
         );
 
         // Use optimistic service
@@ -343,6 +353,7 @@ class EntityDetailController extends GetxController {
             userId: currentUser!.id,
             rating: rating,
             comment: comment,
+            images: newImages,
           ),
         );
 

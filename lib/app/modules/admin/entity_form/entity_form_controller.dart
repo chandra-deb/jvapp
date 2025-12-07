@@ -1,15 +1,16 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:geocoding/geocoding.dart';
 import 'location_picker_page.dart';
 import '../../../core/services/optimistic_update_service.dart';
+import '../../../core/utils/media_helper.dart';
 import '../../../data/models/category_model.dart';
 import '../../../data/models/entity_model.dart';
+import '../../../data/models/local/media_item.dart';
 import '../../../data/models/phone_number_model.dart';
 import '../../../widgets/opening_hours/opening_hours_widget.dart';
 
@@ -18,7 +19,6 @@ class EntityFormController extends GetxController {
   final SupabaseClient _supabase = Supabase.instance.client;
   final OptimisticUpdateService _optimisticService =
       Get.find<OptimisticUpdateService>();
-  final ImagePicker _imagePicker = ImagePicker();
   final Uuid _uuid = const Uuid();
 
   // Form key
@@ -223,58 +223,19 @@ class EntityFormController extends GetxController {
 
   /// Pick image from camera
   Future<void> pickImageFromCamera() async {
-    try {
-      final XFile? image = await _imagePicker.pickImage(
-        source: ImageSource.camera,
-        imageQuality: 80,
-        maxWidth: 1920,
-        maxHeight: 1080,
-      );
-
-      if (image != null) {
-        mediaItems.add(
-          MediaItem(
-            file: File(image.path),
-            type: MediaType.image,
-            isPrimary: mediaItems.isEmpty,
-            isExisting: false,
-          ),
-        );
-      }
-    } catch (e) {
-      Get.snackbar(
-        'Error',
-        'Failed to capture image: $e',
-        snackPosition: SnackPosition.BOTTOM,
-      );
+    final item = await MediaHelper.pickImageFromCamera();
+    if (item != null) {
+      item.isPrimary = mediaItems.isEmpty;
+      mediaItems.add(item);
     }
   }
 
   /// Pick image from gallery
   Future<void> pickImageFromGallery() async {
-    try {
-      final List<XFile> images = await _imagePicker.pickMultiImage(
-        imageQuality: 80,
-        maxWidth: 1920,
-        maxHeight: 1080,
-      );
-
-      for (var image in images) {
-        mediaItems.add(
-          MediaItem(
-            file: File(image.path),
-            type: MediaType.image,
-            isPrimary: mediaItems.isEmpty,
-            isExisting: false,
-          ),
-        );
-      }
-    } catch (e) {
-      Get.snackbar(
-        'Error',
-        'Failed to pick images: $e',
-        snackPosition: SnackPosition.BOTTOM,
-      );
+    final items = await MediaHelper.pickImagesFromGallery();
+    for (var item in items) {
+      item.isPrimary = mediaItems.isEmpty;
+      mediaItems.add(item);
     }
   }
 
@@ -629,27 +590,5 @@ class PhoneNumberEntry {
   PhoneNumberEntry({
     required this.labelController,
     required this.numberController,
-  });
-}
-
-/// Media type enum
-enum MediaType { image }
-
-/// Media item class
-class MediaItem {
-  final String? id;
-  final File? file;
-  final String? url;
-  final MediaType type;
-  bool isPrimary;
-  final bool isExisting;
-
-  MediaItem({
-    this.id,
-    this.file,
-    this.url,
-    required this.type,
-    this.isPrimary = false,
-    required this.isExisting,
   });
 }

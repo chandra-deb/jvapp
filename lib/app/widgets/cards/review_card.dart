@@ -1,8 +1,10 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../data/models/review_model.dart';
+import '../common/fullscreen_image_viewer.dart';
 import '../common/star_rating.dart';
 
 /// A card widget to display a single review
@@ -201,6 +203,32 @@ class ReviewCard extends StatelessWidget {
             ),
           ],
 
+          // Images
+          if (review.mediaUrls != null && review.mediaUrls!.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 80,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: review.mediaUrls!.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                itemBuilder: (context, index) {
+                  return GestureDetector(
+                    onTap: () => FullscreenImageViewer.show(
+                      context: context,
+                      imageUrls: review.mediaUrls!,
+                      initialIndex: index,
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: _buildReviewImage(review.mediaUrls![index]),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+
           // Action buttons for own review
           if (isOwnReview && (onEdit != null || onDelete != null)) ...[
             const SizedBox(height: 14),
@@ -262,6 +290,29 @@ class ReviewCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Widget _buildReviewImage(String path) {
+    if (path.startsWith('http')) {
+      return CachedNetworkImage(
+        imageUrl: path,
+        width: 80,
+        height: 80,
+        fit: BoxFit.cover,
+        placeholder: (context, url) => Container(color: Colors.grey[200]),
+        errorWidget: (context, url, error) =>
+            Container(color: Colors.grey[200], child: const Icon(Icons.error)),
+      );
+    } else {
+      return Image.file(
+        File(path),
+        width: 80,
+        height: 80,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) =>
+            Container(color: Colors.grey[200], child: const Icon(Icons.error)),
+      );
+    }
   }
 
   Widget _buildAvatar() {
