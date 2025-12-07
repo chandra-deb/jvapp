@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:get/get.dart';
 import 'package:latlong2/latlong.dart';
@@ -21,8 +23,18 @@ class LocationPickerPage extends StatefulWidget {
 
 class _LocationPickerPageState extends State<LocationPickerPage> {
   final MapController _mapController = MapController();
+  final TextEditingController _searchController = TextEditingController();
   LatLng? _currentCenter;
   bool _isLoading = true;
+  String _selectedAddress = '';
+  Timer? _debounce;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _debounce?.cancel();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -39,8 +51,41 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
       setState(() {
         _isLoading = false;
       });
+      _getAddressFromLatLng(widget.initialLatitude!, widget.initialLongitude!);
     } else {
       await _getCurrentLocation();
+    }
+  }
+
+  Future<void> _getAddressFromLatLng(double lat, double lng) async {
+    try {
+      List<Placemark> placemarks = await placemarkFromCoordinates(lat, lng);
+      if (placemarks.isNotEmpty) {
+        Placemark place = placemarks[0];
+        setState(() {
+          _selectedAddress =
+              '${place.street}, ${place.subLocality}, ${place.locality}, ${place.postalCode}, ${place.country}';
+        });
+      }
+    } catch (e) {
+      debugPrint(e.toString());
+    }
+  }
+
+  Future<void> _searchLocation() async {
+    if (_searchController.text.isEmpty) return;
+    try {
+      List<Location> locations = await locationFromAddress(
+        _searchController.text,
+      );
+      if (locations.isNotEmpty) {
+        Location location = locations[0];
+        _currentCenter = LatLng(location.latitude, location.longitude);
+        _mapController.move(_currentCenter!, 15.0);
+        _getAddressFromLatLng(location.latitude, location.longitude);
+      }
+    } catch (e) {
+      Get.snackbar('Error', 'Location not found');
     }
   }
 
@@ -86,6 +131,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
         _currentCenter = LatLng(position.latitude, position.longitude);
         _isLoading = false;
       });
+      _getAddressFromLatLng(position.latitude, position.longitude);
     } catch (e) {
       Get.snackbar('Error', 'Failed to get current location: $e');
       setState(() {
@@ -99,15 +145,47 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
     setState(() {
       _currentCenter = camera.center;
     });
+    if (_debounce?.isActive ?? false) _debounce!.cancel();
+    _debounce = Timer(const Duration(milliseconds: 500), () {
+      if (_currentCenter != null) {
+        _getAddressFromLatLng(
+          _currentCenter!.latitude,
+          _currentCenter!.longitude,
+        );
+      }
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       appBar: AppBar(
-        title: const Text('Pick Location'),
         backgroundColor: AppColors.chineseRed,
         foregroundColor: Colors.white,
+        title: Card(
+          elevation: 0,
+          color: Colors.white,
+          margin: EdgeInsets.zero,
+          child: TextField(
+            controller: _searchController,
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              hintText: 'Search location...',
+              hintStyle: TextStyle(color: Colors.grey[600]),
+              border: InputBorder.none,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 10,
+              ),
+              suffixIcon: IconButton(
+                icon: const Icon(Icons.search, color: AppColors.chineseRed),
+                onPressed: _searchLocation,
+              ),
+            ),
+            onSubmitted: (_) => _searchLocation(),
+          ),
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.check),
@@ -131,6 +209,9 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                     initialCenter: _currentCenter ?? const LatLng(0, 0),
                     initialZoom: 15.0,
                     onPositionChanged: _onMapPositionChanged,
+                    onTap: (tapPosition, point) {
+                      _mapController.move(point, _mapController.camera.zoom);
+                    },
                   ),
                   children: [
                     TileLayer(
@@ -145,6 +226,39 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                     Icons.location_on,
                     color: AppColors.chineseRed,
                     size: 40,
+                  ),
+                ),
+                Positioned(
+                  bottom: 80,
+                  left: 10,
+                  right: 10,
+                  child: Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(12.0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text(
+                            'Selected Location:',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                              color: Colors.grey,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            _selectedAddress.isNotEmpty
+                                ? _selectedAddress
+                                : 'Fetching address...',
+                            style: const TextStyle(fontSize: 14),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
                 Positioned(

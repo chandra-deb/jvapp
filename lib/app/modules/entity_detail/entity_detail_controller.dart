@@ -1,8 +1,10 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:geocoding/geocoding.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'entity_map_view.dart';
 import '../../core/services/connectivity_service.dart';
 import '../../core/services/optimistic_update_service.dart';
 import '../../data/models/entity_model.dart';
@@ -71,6 +73,51 @@ class EntityDetailController extends GetxController {
 
     // Initialize entityData with cached value (or null)
     entityData = Rx<EntityModel?>(initialEntity);
+  }
+
+  /// Open map with entity location
+  Future<void> openMap() async {
+    final currentEntity = entityData.value;
+    if (currentEntity == null) return;
+
+    double? lat = currentEntity.latitude;
+    double? lng = currentEntity.longitude;
+    final address = currentEntity.address;
+
+    // If no coordinates but we have address, try to geocode
+    if ((lat == null || lng == null) && address != null && address.isNotEmpty) {
+      try {
+        List<Location> locations = await locationFromAddress(address);
+        if (locations.isNotEmpty) {
+          lat = locations.first.latitude;
+          lng = locations.first.longitude;
+        }
+      } catch (e) {
+        debugPrint('Geocoding error: $e');
+      }
+    }
+
+    if (lat != null && lng != null) {
+      Get.to(
+        () => EntityMapView(
+          latitude: lat!,
+          longitude: lng!,
+          address: address ?? 'Unknown Location',
+          name: currentEntity.name,
+        ),
+      );
+      return;
+    }
+
+    // Fallback to external map if we still don't have coordinates
+    if (address != null && address.isNotEmpty) {
+      final query = Uri.encodeComponent(address);
+      final url = 'https://www.google.com/maps/search/?api=1&query=$query';
+      final uri = Uri.parse(url);
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      }
+    }
   }
 
   @override

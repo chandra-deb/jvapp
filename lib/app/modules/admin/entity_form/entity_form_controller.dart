@@ -190,10 +190,8 @@ class EntityFormController extends GetxController {
         final address = components.join(', ');
         pickedLocationAddress.value = address;
 
-        // Auto-fill address field if empty
-        if (addressController.text.isEmpty) {
-          addressController.text = address;
-        }
+        // Always update address field when picking from map
+        addressController.text = address;
       }
     } catch (e) {
       debugPrint('Error getting address: $e');

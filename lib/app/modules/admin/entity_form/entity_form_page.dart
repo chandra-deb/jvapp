@@ -47,8 +47,6 @@ class EntityFormPage extends GetView<EntityFormController> {
                 const SizedBox(height: 20),
                 _buildAddressField(),
                 const SizedBox(height: 20),
-                _buildLocationPicker(),
-                const SizedBox(height: 20),
                 _buildOpeningHoursField(),
                 const SizedBox(height: 20),
                 _buildPhoneNumbersSection(),
@@ -186,88 +184,48 @@ class EntityFormPage extends GetView<EntityFormController> {
 
   /// Build address field
   Widget _buildAddressField() {
-    return _buildTextField(
-      label: 'Address',
-      controller: controller.addressController,
-      hint: 'Enter address (optional)',
-      maxLines: 2,
-    );
-  }
-
-  /// Build location picker
-  Widget _buildLocationPicker() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Location',
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-            color: AppColors.darkGray,
+        _buildTextField(
+          label: 'Address & Location',
+          controller: controller.addressController,
+          hint: 'Enter address or pick on map',
+          maxLines: 2,
+          suffixIcon: IconButton(
+            icon: const Icon(Icons.map_rounded, color: AppColors.chineseRed),
+            tooltip: 'Pick on Map',
+            onPressed: controller.pickLocation,
           ),
         ),
-        const SizedBox(height: 8),
-        InkWell(
-          onTap: controller.pickLocation,
-          borderRadius: BorderRadius.circular(12),
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.lightGray),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.map, color: AppColors.chineseRed),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Obx(() {
-                    if (controller.latitude.value != null &&
-                        controller.longitude.value != null) {
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Location Selected',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.darkGray,
-                            ),
-                          ),
-                          Text(
-                            controller.pickedLocationAddress.value.isNotEmpty
-                                ? controller.pickedLocationAddress.value
-                                : '${controller.latitude.value!.toStringAsFixed(6)}, ${controller.longitude.value!.toStringAsFixed(6)}',
-                            style: const TextStyle(
-                              color: AppColors.mediumGray,
-                              fontSize: 12,
-                            ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      );
-                    }
-                    return const Text(
-                      'Pick on Map',
-                      style: TextStyle(
-                        color: AppColors.mediumGray,
-                        fontSize: 16,
-                      ),
-                    );
-                  }),
-                ),
-                const Icon(
-                  Icons.arrow_forward_ios,
-                  size: 16,
-                  color: AppColors.mediumGray,
-                ),
-              ],
-            ),
-          ),
-        ),
+        // Show coordinates if selected
+        Obx(() {
+          if (controller.latitude.value != null &&
+              controller.longitude.value != null) {
+            return Padding(
+              padding: const EdgeInsets.only(top: 4, left: 4),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.check_circle_rounded,
+                    size: 14,
+                    color: Colors.green,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    'Location coordinates set (${controller.latitude.value!.toStringAsFixed(4)}, ${controller.longitude.value!.toStringAsFixed(4)})',
+                    style: const TextStyle(
+                      color: Colors.green,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }
+          return const SizedBox.shrink();
+        }),
       ],
     );
   }
@@ -292,6 +250,7 @@ class EntityFormPage extends GetView<EntityFormController> {
     required String hint,
     int maxLines = 1,
     String? Function(String?)? validator,
+    Widget? suffixIcon,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -312,6 +271,7 @@ class EntityFormPage extends GetView<EntityFormController> {
             hintText: hint,
             filled: true,
             fillColor: Colors.white,
+            suffixIcon: suffixIcon,
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
               borderSide: BorderSide.none,

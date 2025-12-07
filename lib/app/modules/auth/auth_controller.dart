@@ -62,6 +62,7 @@ class AuthController extends GetxController {
 
     switch (state.event) {
       case AuthChangeEvent.signedIn:
+        _isGuestMode.value = false;
         _loadProfile();
         break;
       case AuthChangeEvent.signedOut:
@@ -115,6 +116,7 @@ class AuthController extends GetxController {
 
       await _authRepository.signInWithEmail(email: email, password: password);
 
+      _isGuestMode.value = false;
       await _loadProfile();
       return true;
     } on AuthException catch (e) {
@@ -147,6 +149,7 @@ class AuthController extends GetxController {
       );
 
       if (response.user != null) {
+        _isGuestMode.value = false;
         await _loadProfile();
         _showSuccessSnackbar('Account created successfully!');
         return true;
