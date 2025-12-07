@@ -46,6 +46,8 @@ class EntityFormPage extends GetView<EntityFormController> {
                 const SizedBox(height: 20),
                 _buildAddressField(),
                 const SizedBox(height: 20),
+                _buildLocationPicker(),
+                const SizedBox(height: 20),
                 _buildOpeningHoursField(),
                 const SizedBox(height: 20),
                 _buildPhoneNumbersSection(),
@@ -188,6 +190,84 @@ class EntityFormPage extends GetView<EntityFormController> {
       controller: controller.addressController,
       hint: 'Enter address (optional)',
       maxLines: 2,
+    );
+  }
+
+  /// Build location picker
+  Widget _buildLocationPicker() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Location',
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: AppColors.darkGray,
+          ),
+        ),
+        const SizedBox(height: 8),
+        InkWell(
+          onTap: controller.pickLocation,
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.lightGray),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.map, color: AppColors.chineseRed),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Obx(() {
+                    if (controller.latitude.value != null &&
+                        controller.longitude.value != null) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Location Selected',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.darkGray,
+                            ),
+                          ),
+                          Text(
+                            controller.pickedLocationAddress.value.isNotEmpty
+                                ? controller.pickedLocationAddress.value
+                                : '${controller.latitude.value!.toStringAsFixed(6)}, ${controller.longitude.value!.toStringAsFixed(6)}',
+                            style: const TextStyle(
+                              color: AppColors.mediumGray,
+                              fontSize: 12,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      );
+                    }
+                    return const Text(
+                      'Pick on Map',
+                      style: TextStyle(
+                        color: AppColors.mediumGray,
+                        fontSize: 16,
+                      ),
+                    );
+                  }),
+                ),
+                const Icon(
+                  Icons.arrow_forward_ios,
+                  size: 16,
+                  color: AppColors.mediumGray,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 

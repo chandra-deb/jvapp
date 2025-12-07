@@ -4,6 +4,9 @@ import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:geocoding/geocoding.dart';
+import 'location_picker_page.dart';
 import '../../../core/services/optimistic_update_service.dart';
 import '../../../data/models/category_model.dart';
 import '../../../data/models/entity_model.dart';
@@ -39,6 +42,11 @@ class EntityFormController extends GetxController {
   final RxBool isEditing = false.obs;
   final RxBool isCategoriesLoading = true.obs;
   final Rxn<EntityModel> editingEntity = Rxn<EntityModel>();
+
+  // Location
+  final Rxn<double> latitude = Rxn<double>();
+  final Rxn<double> longitude = Rxn<double>();
+  final RxString pickedLocationAddress = ''.obs;
 
   @override
   void onInit() {
@@ -104,6 +112,12 @@ class EntityFormController extends GetxController {
       OpeningHoursHelper.parseFromString(entity.openingHours),
     );
     selectedCategoryId.value = entity.categoryId;
+    latitude.value = entity.latitude;
+    longitude.value = entity.longitude;
+
+    if (entity.latitude != null && entity.longitude != null) {
+      _updateAddressFromCoordinates(entity.latitude!, entity.longitude!);
+    }
 
     // Populate phone numbers
     for (var phone in entity.phoneNumbers) {
@@ -139,6 +153,53 @@ class EntityFormController extends GetxController {
   /// Select category
   void selectCategory(String? categoryId) {
     selectedCategoryId.value = categoryId;
+  }
+
+  /// Pick location on map
+  Future<void> pickLocation() async {
+    final result = await Get.to<LatLng>(
+      () => LocationPickerPage(
+        initialLatitude: latitude.value,
+        initialLongitude: longitude.value,
+      ),
+    );
+
+    if (result != null) {
+      latitude.value = result.latitude;
+      longitude.value = result.longitude;
+      await _updateAddressFromCoordinates(result.latitude, result.longitude);
+    }
+  }
+
+  /// Get address from coordinates
+  Future<void> _updateAddressFromCoordinates(double lat, double long) async {
+    try {
+      List<Placemark> placemarks = await placemarkFromCoordinates(lat, long);
+      if (placemarks.isNotEmpty) {
+        Placemark place = placemarks[0];
+
+        // Construct address components
+        final components = [
+          place.street,
+          place.subLocality,
+          place.locality,
+          place.postalCode,
+          place.country,
+        ].where((c) => c != null && c.isNotEmpty).toList();
+
+        final address = components.join(', ');
+        pickedLocationAddress.value = address;
+
+        // Auto-fill address field if empty
+        if (addressController.text.isEmpty) {
+          addressController.text = address;
+        }
+      }
+    } catch (e) {
+      debugPrint('Error getting address: $e');
+      pickedLocationAddress.value =
+          '${lat.toStringAsFixed(6)}, ${long.toStringAsFixed(6)}';
+    }
   }
 
   /// Add phone number field
@@ -313,6 +374,8 @@ class EntityFormController extends GetxController {
           : null,
       phoneNumbers: _getPhoneNumberModels(),
       openingHours: openingHoursString.isNotEmpty ? openingHoursString : null,
+      latitude: latitude.value,
+      longitude: longitude.value,
       createdAt: now,
       updatedAt: now,
     );
@@ -336,6 +399,8 @@ class EntityFormController extends GetxController {
               'opening_hours': openingHoursString.isNotEmpty
                   ? openingHoursString
                   : null,
+              'latitude': latitude.value,
+              'longitude': longitude.value,
             })
             .select('''
               *,
@@ -367,6 +432,8 @@ class EntityFormController extends GetxController {
           : null,
       phoneNumbers: _getPhoneNumberModels(),
       openingHours: openingHoursString.isNotEmpty ? openingHoursString : null,
+      latitude: latitude.value,
+      longitude: longitude.value,
       updatedAt: now,
     );
 
@@ -389,6 +456,8 @@ class EntityFormController extends GetxController {
               'opening_hours': openingHoursString.isNotEmpty
                   ? openingHoursString
                   : null,
+              'latitude': latitude.value,
+              'longitude': longitude.value,
               'updated_at': now.toIso8601String(),
             })
             .eq('id', editingEntity.value!.id)

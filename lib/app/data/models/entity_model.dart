@@ -46,6 +46,12 @@ class EntityModel extends HiveObject {
   @HiveField(11)
   final int? reviewCount;
 
+  @HiveField(12)
+  final double? latitude;
+
+  @HiveField(13)
+  final double? longitude;
+
   EntityModel({
     required this.id,
     required this.categoryId,
@@ -59,6 +65,8 @@ class EntityModel extends HiveObject {
     this.media,
     this.averageRating,
     this.reviewCount,
+    this.latitude,
+    this.longitude,
   });
 
   /// Get primary image URL
@@ -111,6 +119,8 @@ class EntityModel extends HiveObject {
       media: media,
       averageRating: (json['average_rating'] as num?)?.toDouble(),
       reviewCount: json['review_count'] as int?,
+      latitude: (json['latitude'] as num?)?.toDouble(),
+      longitude: (json['longitude'] as num?)?.toDouble(),
     );
   }
 
@@ -123,6 +133,8 @@ class EntityModel extends HiveObject {
       'address': address,
       'phone_numbers': phoneNumbers.map((p) => p.toJson()).toList(),
       'opening_hours': openingHours,
+      'latitude': latitude,
+      'longitude': longitude,
     };
   }
 
@@ -136,6 +148,8 @@ class EntityModel extends HiveObject {
       'address': address,
       'phone_numbers': phoneNumbers.map((p) => p.toJson()).toList(),
       'opening_hours': openingHours,
+      'latitude': latitude,
+      'longitude': longitude,
       'created_at': createdAt.toIso8601String(),
       'updated_at': updatedAt.toIso8601String(),
     };
@@ -155,6 +169,8 @@ class EntityModel extends HiveObject {
     List<MediaModel>? media,
     double? averageRating,
     int? reviewCount,
+    double? latitude,
+    double? longitude,
   }) {
     return EntityModel(
       id: id ?? this.id,
@@ -169,6 +185,8 @@ class EntityModel extends HiveObject {
       media: media ?? this.media,
       averageRating: averageRating ?? this.averageRating,
       reviewCount: reviewCount ?? this.reviewCount,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
     );
   }
 
