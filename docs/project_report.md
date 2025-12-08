@@ -134,6 +134,8 @@ classDiagram
         +String name
         +String iconName
         +String color
+        +String imageUrl
+        +DateTime createdAt
     }
 
     class EntityModel {
@@ -141,7 +143,31 @@ classDiagram
         +String categoryId
         +String name
         +String description
-        +List~PhoneNumber~ phoneNumbers
+        +String address
+        +String openingHours
+        +double latitude
+        +double longitude
+        +double averageRating
+        +int reviewCount
+        +List~PhoneNumberModel~ phoneNumbers
+        +List~MediaModel~ media
+        +DateTime createdAt
+        +DateTime updatedAt
+    }
+
+    class MediaModel {
+        +String id
+        +String entityId
+        +String mediaUrl
+        +String mediaType
+        +bool isPrimary
+        +String uploadedBy
+        +DateTime createdAt
+    }
+
+    class PhoneNumberModel {
+        +String label
+        +String number
     }
 
     class ReviewModel {
@@ -150,17 +176,26 @@ classDiagram
         +String userId
         +int rating
         +String comment
+        +String userName
+        +String userAvatarUrl
+        +List~String~ mediaUrls
+        +DateTime createdAt
+        +DateTime updatedAt
     }
 
     class ProfileModel {
         +String id
         +String email
         +String fullName
+        +String avatarUrl
         +bool isAdmin
+        +DateTime createdAt
     }
 
     CategoryModel "1" -- "*" EntityModel : contains
     EntityModel "1" -- "*" ReviewModel : has
+    EntityModel "1" -- "*" MediaModel : has
+    EntityModel "1" -- "*" PhoneNumberModel : has
     ProfileModel "1" -- "*" ReviewModel : writes
 ```
 

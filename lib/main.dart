@@ -21,6 +21,7 @@ Future<void> main() async {
   // Initialize Hive (local storage)
   final localStorage = LocalStorageProvider();
   await localStorage.init();
+  Get.put(localStorage, permanent: true);
 
   // Initialize Supabase
   await Supabase.initialize(

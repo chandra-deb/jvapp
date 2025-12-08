@@ -31,8 +31,8 @@ class CategoryListController extends GetxController {
   RxBool get isOnline => _connectivityService.isOnline;
 
   // Sort options
-  final RxString sortBy = 'name'.obs;
-  final RxBool sortAscending = true.obs;
+  final RxString sortBy = 'created_at'.obs;
+  final RxBool sortAscending = false.obs;
 
   // Constructor - initialize with cached data immediately
   CategoryListController() {
@@ -69,6 +69,7 @@ class CategoryListController extends GetxController {
       );
       if (cachedEntities.isNotEmpty) {
         entities.assignAll(cachedEntities);
+        _sortEntities();
       }
     }
   }

@@ -149,25 +149,25 @@ class AdminDashboardPage extends GetView<AdminDashboardController> {
           children: [
             _buildStatCard(
               title: 'Categories',
-              value: controller.categoryCount.value.toString(),
+              value: controller.categoryCount.value,
               icon: Icons.category,
               color: AppColors.chineseRed,
             ),
             _buildStatCard(
               title: 'Entities',
-              value: controller.entityCount.value.toString(),
+              value: controller.entityCount.value,
               icon: Icons.place,
               color: AppColors.jadeGreen,
             ),
             _buildStatCard(
               title: 'Reviews',
-              value: controller.reviewCount.value.toString(),
+              value: controller.reviewCount.value,
               icon: Icons.star,
               color: AppColors.imperialGold,
             ),
             _buildStatCard(
               title: 'Users',
-              value: controller.userCount.value.toString(),
+              value: controller.userCount.value,
               icon: Icons.people,
               color: AppColors.indigoBlue,
             ),
@@ -180,7 +180,7 @@ class AdminDashboardPage extends GetView<AdminDashboardController> {
   /// Build single stat card
   Widget _buildStatCard({
     required String title,
-    required String value,
+    required int value,
     required IconData icon,
     required Color color,
   }) {
@@ -217,14 +217,24 @@ class AdminDashboardPage extends GetView<AdminDashboardController> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                value,
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: color,
+              if (value == -1)
+                SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: color,
+                  ),
+                )
+              else
+                Text(
+                  value.toString(),
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                    color: color,
+                  ),
                 ),
-              ),
               Text(
                 title,
                 style: const TextStyle(

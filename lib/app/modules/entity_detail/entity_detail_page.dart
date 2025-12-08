@@ -672,7 +672,8 @@ class EntityDetailPage extends GetView<EntityDetailController> {
               const SizedBox(height: 20),
 
               Obx(() {
-                if (controller.isLoadingReviews.value) {
+                if (controller.isLoadingReviews.value &&
+                    controller.reviews.isEmpty) {
                   return const Center(
                     child: Padding(
                       padding: EdgeInsets.all(20),

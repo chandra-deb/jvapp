@@ -40,9 +40,13 @@ class HomePage extends GetView<HomeController> {
                   _buildSliverAppBar(),
 
                   // Featured Places Section
-                  if (controller.featuredEntities.isNotEmpty) ...[
+                  if (controller.featuredEntities.isNotEmpty ||
+                      controller.isLoading.value) ...[
                     _buildSectionHeader('Featured Places', '精选地点'),
-                    _buildFeaturedPlaces(),
+                    if (controller.featuredEntities.isNotEmpty)
+                      _buildFeaturedPlaces()
+                    else
+                      const SliverToBoxAdapter(child: FeaturedShimmer()),
                   ],
 
                   // Categories Section

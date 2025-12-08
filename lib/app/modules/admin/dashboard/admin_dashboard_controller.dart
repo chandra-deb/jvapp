@@ -17,8 +17,8 @@ class AdminDashboardController extends GetxController {
   // Stats
   final RxInt categoryCount = 0.obs;
   final RxInt entityCount = 0.obs;
-  final RxInt reviewCount = 0.obs;
-  final RxInt userCount = 0.obs;
+  final RxInt reviewCount = (-1).obs; // -1 indicates loading
+  final RxInt userCount = (-1).obs; // -1 indicates loading
 
   // Bind to optimistic service for instant updates
   RxList<EntityModel> get recentEntities => _optimisticService.entities;
@@ -62,6 +62,8 @@ class AdminDashboardController extends GetxController {
     // Only show full loading state if we have NO data
     if (!hasCachedData) {
       isLoading.value = true;
+    } else {
+      isLoading.value = false;
     }
 
     errorMessage.value = '';

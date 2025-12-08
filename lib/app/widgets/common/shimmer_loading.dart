@@ -98,125 +98,11 @@ class ShimmerLoading extends StatelessWidget {
   }
 
   Widget _buildSectionHeaderShimmer() {
-    return Row(
-      children: [
-        Container(
-          width: 5,
-          height: 32,
-          decoration: BoxDecoration(
-            color: AppColors.lightGray,
-            borderRadius: BorderRadius.circular(3),
-          ),
-        ),
-        const SizedBox(width: 14),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 140,
-              height: 20,
-              decoration: BoxDecoration(
-                color: AppColors.lightGray,
-                borderRadius: BorderRadius.circular(6),
-              ),
-            ),
-            const SizedBox(height: 6),
-            Container(
-              width: 70,
-              height: 14,
-              decoration: BoxDecoration(
-                color: AppColors.lightGray,
-                borderRadius: BorderRadius.circular(4),
-              ),
-            ),
-          ],
-        ),
-        const Spacer(),
-        Container(
-          width: 80,
-          height: 32,
-          decoration: BoxDecoration(
-            color: AppColors.lightGray,
-            borderRadius: BorderRadius.circular(20),
-          ),
-        ),
-      ],
-    );
+    return const SectionHeaderShimmer();
   }
 
   Widget _buildFeaturedShimmer() {
-    return SizedBox(
-      height: 240,
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        physics: const NeverScrollableScrollPhysics(),
-        itemCount: 3,
-        itemBuilder: (context, index) {
-          return Container(
-            width: 300,
-            margin: EdgeInsets.only(right: index < 2 ? 16 : 0),
-            decoration: BoxDecoration(
-              color: AppColors.lightGray,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Stack(
-              children: [
-                // Fake badge
-                Positioned(
-                  top: 12,
-                  left: 12,
-                  child: Container(
-                    width: 80,
-                    height: 24,
-                    decoration: BoxDecoration(
-                      color: AppColors.lightGray.withOpacity(0.7),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                  ),
-                ),
-                // Fake content
-                Positioned(
-                  left: 16,
-                  right: 16,
-                  bottom: 16,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        width: 180,
-                        height: 20,
-                        decoration: BoxDecoration(
-                          color: AppColors.lightGray.withOpacity(0.7),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Container(
-                        width: 120,
-                        height: 14,
-                        decoration: BoxDecoration(
-                          color: AppColors.lightGray.withOpacity(0.7),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Container(
-                        width: 100,
-                        height: 28,
-                        decoration: BoxDecoration(
-                          color: AppColors.lightGray.withOpacity(0.7),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
+    return const FeaturedShimmer();
   }
 
   Widget _buildCategoryGridShimmer() {
@@ -429,6 +315,141 @@ class ShimmerBox extends StatelessWidget {
         decoration: BoxDecoration(
           color: AppColors.lightGray,
           borderRadius: BorderRadius.circular(borderRadius),
+        ),
+      ),
+    );
+  }
+}
+
+class FeaturedShimmer extends StatelessWidget {
+  const FeaturedShimmer({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Shimmer.fromColors(
+      baseColor: AppColors.lightGray.withOpacity(0.5),
+      highlightColor: AppColors.pureWhite,
+      period: const Duration(milliseconds: 1500),
+      child: SizedBox(
+        height: 240,
+        child: ListView.builder(
+          scrollDirection: Axis.horizontal,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: 3,
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          itemBuilder: (context, index) {
+            return Container(
+              width: 300,
+              margin: EdgeInsets.only(right: index < 2 ? 16 : 0),
+              decoration: BoxDecoration(
+                color: AppColors.lightGray,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Stack(
+                children: [
+                  Positioned(
+                    top: 12,
+                    left: 12,
+                    child: Container(
+                      width: 80,
+                      height: 24,
+                      decoration: BoxDecoration(
+                        color: AppColors.lightGray.withOpacity(0.7),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: 16,
+                    right: 16,
+                    bottom: 16,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 180,
+                          height: 20,
+                          decoration: BoxDecoration(
+                            color: AppColors.lightGray.withOpacity(0.7),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Container(
+                          width: 120,
+                          height: 14,
+                          decoration: BoxDecoration(
+                            color: AppColors.lightGray.withOpacity(0.7),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class SectionHeaderShimmer extends StatelessWidget {
+  const SectionHeaderShimmer({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Shimmer.fromColors(
+      baseColor: AppColors.lightGray.withOpacity(0.5),
+      highlightColor: AppColors.pureWhite,
+      period: const Duration(milliseconds: 1500),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 28, 20, 16),
+        child: Row(
+          children: [
+            Container(
+              width: 5,
+              height: 32,
+              decoration: BoxDecoration(
+                color: AppColors.lightGray,
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 140,
+                  height: 20,
+                  decoration: BoxDecoration(
+                    color: AppColors.lightGray,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Container(
+                  width: 70,
+                  height: 14,
+                  decoration: BoxDecoration(
+                    color: AppColors.lightGray,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ],
+            ),
+            const Spacer(),
+            Container(
+              width: 80,
+              height: 32,
+              decoration: BoxDecoration(
+                color: AppColors.lightGray,
+                borderRadius: BorderRadius.circular(20),
+              ),
+            ),
+          ],
         ),
       ),
     );

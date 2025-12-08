@@ -220,15 +220,15 @@ class EntityDetailController extends GetxController {
 
   /// Load reviews for entity
   Future<void> _loadReviews() async {
+    // First check if we have reviews in optimistic service
+    final cachedReviews = _optimisticService.getEntityReviews(entityId.value);
+    if (cachedReviews.isNotEmpty) {
+      reviews.assignAll(cachedReviews);
+    }
+
     isLoadingReviews.value = true;
 
     try {
-      // First check if we have reviews in optimistic service
-      final cachedReviews = _optimisticService.getEntityReviews(entityId.value);
-      if (cachedReviews.isNotEmpty) {
-        reviews.assignAll(cachedReviews);
-      }
-
       final fetchedReviews = await _reviewRepository.getReviewsForEntity(
         entityId.value,
       );
