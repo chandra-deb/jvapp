@@ -21,6 +21,7 @@ abstract class AppRoutes {
   static const String adminDashboard = '/admin';
   static const String categoryForm = '/admin/category';
   static const String entityForm = '/admin/entity';
+  static const String userManagement = '/admin/users';
 
   // Helper methods to build routes with parameters
   static String categoryListRoute(String categoryId) => '/category/$categoryId';

@@ -26,6 +26,8 @@ import '../modules/admin/category_form/category_form_page.dart';
 import '../modules/admin/category_form/category_form_binding.dart';
 import '../modules/admin/entity_form/entity_form_page.dart';
 import '../modules/admin/entity_form/entity_form_binding.dart';
+import '../modules/admin/user_management/user_management_page.dart';
+import '../modules/admin/user_management/user_management_binding.dart';
 
 /// Page configurations for GetX routing
 class AppPages {
@@ -103,6 +105,13 @@ class AppPages {
       name: AppRoutes.entityForm,
       page: () => const EntityFormPage(),
       binding: EntityFormBinding(),
+    ),
+
+    // User Management (Admin)
+    GetPage(
+      name: AppRoutes.userManagement,
+      page: () => const UserManagementPage(),
+      binding: UserManagementBinding(),
     ),
   ];
 }

@@ -284,6 +284,19 @@ class AdminDashboardPage extends GetView<AdminDashboardController> {
             ),
           ],
         ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: _buildActionButton(
+                title: 'Manage Users',
+                icon: Icons.people,
+                color: AppColors.indigoBlue,
+                onTap: controller.goToUserManagement,
+              ),
+            ),
+          ],
+        ),
       ],
     );
   }

@@ -327,4 +327,9 @@ class AdminDashboardController extends GetxController {
     await _authRepository.signOut();
     Get.offAllNamed(AppRoutes.home);
   }
+
+  /// Navigate to user management
+  void goToUserManagement() {
+    Get.toNamed(AppRoutes.userManagement);
+  }
 }

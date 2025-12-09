@@ -38,6 +38,7 @@ graph TD
         Dashboard[Dashboard Module]
         ManageCat[Category Management]
         ManageEnt[Entity Management]
+        ManageUser[User Management]
         Media[Media Upload]
     end
     
@@ -56,7 +57,8 @@ graph TD
 *   **Home Module**: Featured places, category grid, pull-to-refresh.
 *   **Category Module**: Filtering entities by category, sorting.
 *   **Entity Detail Module**: Image carousel, info display, phone calling, map integration.
-*   **Admin Dashboard**: Statistics, content CRUD operations (Create, Read, Update, Delete).
+*   **Admin Dashboard**: Statistics, content CRUD operations (Create, Read, Update, Delete), user management.
+*   **User Management**: Search users, toggle admin roles, delete users with cascade handling.
 *   **Offline Service**: Syncs data to local Hive storage for access without internet.
 
 ## 4. Logical Flow Diagram
@@ -217,9 +219,12 @@ Recognizing that internet connectivity in rural villages can be spotty, the app 
 The app includes a full-featured administration panel built directly into the mobile client.
 *   Admins can add/edit/delete categories and entities on the go.
 *   Includes media upload capabilities (Camera/Gallery) directly to Supabase Storage.
-*   Real-time statistics view.
+*   Real-time statistics view (users, categories, entities, reviews).
+*   **User Management**: Search and manage users, toggle admin status, and delete users with proper cascade handling for related data (reviews, media references).
 
-### 👤 Flexible Authentication
+### 👤 Flexible Authentication & User Management
 *   **Guest Mode**: Allows tourists to explore immediately without friction.
 *   **User Accounts**: Enables interactive features like Reviews.
-*   **Role-Based Security**: Row Level Security (RLS) in Supabase ensures only admins can modify core content, while users can manage their own reviews.
+*   **Role-Based Security**: Simple boolean `is_admin` flag controls access. Row Level Security (RLS) in Supabase ensures only admins can modify core content, while users can manage their own reviews.
+*   **Admin Controls**: Admins can promote/demote other users, with self-modification prevention to avoid accidental privilege loss.
+*   **Safe User Deletion**: When deleting users, the system properly handles foreign key constraints by nullifying media upload references while cascading review deletions.
